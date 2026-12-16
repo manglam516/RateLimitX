@@ -13,46 +13,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointsSupplier;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.Status;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Testcontainers
-@DirtiesContext
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class InfrastructureTests {
-
-    @Container
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17.12")
-            .withPassword(UUID.randomUUID().toString());
-
-    @Container
-    static final GenericContainer<?> redis = new GenericContainer<>("redis:8.12.2")
-            .withExposedPorts(6379);
-
-    @DynamicPropertySource
-    static void connections(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", postgres::getJdbcUrl);
-        properties.add("spring.datasource.username", postgres::getUsername);
-        properties.add("spring.datasource.password", postgres::getPassword);
-        properties.add("spring.data.redis.host", redis::getHost);
-        properties.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
-    }
-
-    @LocalServerPort
-    int port;
-
+class InfrastructureTests extends IntegrationTest {
     @Test
     void contextStartsWithWorkingPostgres(@Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
@@ -64,8 +31,17 @@ class InfrastructureTests {
     void flywayAppliedAndValidatedSchema(@Autowired Flyway flyway, @Autowired JdbcTemplate jdbc) {
         flyway.validate();
         assertThat(flyway.info().pending()).isEmpty();
-        assertThat(jdbc.queryForObject(
-                "SELECT success FROM flyway_schema_history WHERE version = '1'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
+                .startsWith("1", "2", "3");
+    }
+
+    @Test
+    void migrationsSeedOnlyTheThreePlansAndBootstrapIsOff(@Autowired JdbcTemplate jdbc) {
+        assertThat(jdbc.queryForList("""
+                SELECT concat(name, '/', refill_rate, '/', burst_capacity) FROM plans
+                """, String.class)).containsExactlyInAnyOrder("FREE/1/10", "PRO/10/50", "ENTERPRISE/100/200");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isZero();
     }
 
     @Test

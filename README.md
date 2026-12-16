@@ -2,7 +2,9 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
-**Phase 2 locally complete · 10% estimated cumulative completion.** The Java application starts with PostgreSQL and Redis. Seven infrastructure integration tests passed locally. The GitHub Actions workflow passed local linting. Publication and a hosted CI run remain pending.
+**Phase 3 · User authentication and authorization · 20% milestone.** Registration, JWT login, authenticated profiles and admin-only user listing passed local verification. The Java 21 suite passed 21 tests. See [GitHub Actions](https://github.com/manglam516/RateLimitX/actions) for per-commit CI results.
+
+See the [Control Plane security guide](docs/CONTROL_PLANE_SECURITY.md) for API exchanges, one-time administrator provisioning, security diagrams and interview questions.
 
 The gateway will authenticate clients, apply a custom Token Bucket in Redis using atomic Lua operations, and forward allowed traffic to mock Product and Order services. Excess requests receive HTTP 429. If Redis is unavailable, the gateway will reject traffic with HTTP 503.
 
@@ -28,7 +30,9 @@ if [ ! -e .env ]; then
 fi
 ```
 
-Fill the empty password in a private editor with a unique, randomly generated value. Use shell-safe values such as random hex. Keep the example free of secrets. From the project root on macOS, run the following in a trusted shell with tracing off.
+**Required for new and existing checkouts** — follow [JWT setup](docs/CONTROL_PLANE_SECURITY.md#setup-and-operation) to generate a private signing key if one is missing. Keep administrator bootstrap disabled for normal runs.
+
+Fill an empty database password in a private editor with a unique, randomly generated value. Use shell-safe values such as random hex. Keep the example free of secrets. Never replace a working database password when adding the JWT settings. From the project root on macOS, run the following in a trusted shell with tracing off.
 
 ```sh
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)

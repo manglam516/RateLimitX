@@ -56,3 +56,22 @@ These are selected designs for planned implementation. The [blueprint](ENGINEERI
 | Connection pooling | HikariCP lends reusable JDBC connections instead of opening one per query. A bounded pool protects PostgreSQL but can make callers wait when all connections are busy. |
 | JUnit and Testcontainers | JUnit discovers tests and checks outcomes. Testcontainers manages real dependencies for those tests. A direct SQL query verifies the driver, while an HTTP health assertion verifies the application path. Container startup costs more than a mock. |
 | Git and GitHub Actions | Git records versioned snapshots locally. GitHub Actions automates checks on repository events. Running the same Wrapper command on main pushes and pull requests reduces manual omissions, but local success cannot verify hosted runner access or behavior. |
+
+## Phase 3 Control Plane decisions
+
+The [security guide](CONTROL_PLANE_SECURITY.md) includes executable setup instructions, request flows and interview questions. These decisions extend the existing monolith. Gateway authentication remains deferred.
+
+| Decision | Selected mechanism and purpose | Alternative and trade-off |
+| --- | --- | --- |
+| 19 · Authentication | Spring Security's DAO provider checks BCrypt at cost 12. Registration rejects passwords exceeding 72 UTF-8 bytes. | Argon2id is memory-hard. BCrypt follows the agreed design with CPU cost and an input limit. Fast SHA-256 alone is unsuitable for human passwords. |
+| 20 · Token trust | Nimbus signs and validates HS256 using a private environment key. Pin algorithm and issuer, require timestamps, role and a positive ID. Default lifetime is 30 minutes. | Sessions support immediate central invalidation. Stateless JWTs avoid shared login state but retain stale role claims. RS256 separates signing and verification privileges at higher key-management cost. |
+| 21 · Authorization | Restrict methods and paths in the MVC filter chain. Map a signed role to a Spring authority. Derive profile identity from the subject. | Per-controller checks alone risk omissions. Role checks still need ownership rules. No refresh flow, automatic role refresh or token blacklist exists. |
+| 22 · Atomic account creation | Use one transactional insert with server-assigned role and FREE plan. A targeted PostgreSQL conflict result drives 409. | A preliminary lookup cannot guarantee uniqueness under concurrency. Native SQL is database-specific but keeps unrelated constraint failures distinct. |
+| 23 · Administrative trust | Provision only on explicit startup opt-in, before serving HTTP. The unique email constraint arbitrates concurrent instances. Never update an existing row. | Public admin registration would violate the trust boundary. Manual SQL bypasses application validation. Bootstrap requires private, short-lived operator configuration. |
+| 24 · HTTP boundary | Use validated input records, safe profile projections, an entity graph for plan loading and shared ProblemDetail responses in MVC and security handlers. | Serializing entities couples the schema to the API and risks hash disclosure. DTO mapping and explicit error handling add maintenance but constrain the contract. |
+
+### Verification of the Phase 3 boundary
+
+The same bearer challenge now covers MVC login failures and filter-level 401 responses. Spring Security still calculates permissions before invoking controllers. A transaction selects FREE during the insert, so callers cannot supply plan IDs. The admin listing fetches each page with its to-one plan association. This avoids per-row lookups at the cost of a join and a possible count query.
+
+**Interview question — Why verify the exposed Actuator endpoint inventory as well as anonymous responses?** An endpoint can be registered yet hidden by a 401 response. Checking the inventory confirms that only health and info are registered for web use. Permission tests separately verify the access policy.

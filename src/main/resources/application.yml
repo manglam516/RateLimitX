@@ -1,6 +1,9 @@
 spring:
   application:
     name: ratelimitx
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
@@ -35,7 +38,13 @@ management:
       show-details: never
       show-components: never
 
-# Keep default security without printing the generated development password.
-logging:
-  level:
-    org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration: ERROR
+auth:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:ratelimitx}
+    lifetime: ${JWT_LIFETIME:30m}
+  bootstrap:
+    enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+    name: ${ADMIN_NAME:}
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

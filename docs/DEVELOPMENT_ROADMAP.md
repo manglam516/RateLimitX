@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 documentation is complete. Phase 2 is locally complete at 10% estimated cumulative progress. GitHub publication and hosted CI verification remain pending. Later steps and phases remain planned. Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
+Phase 1 documentation is complete. Phase 2 established the local environment. Phase 3 reached its local verification gate at the 20% milestone. Remote CI is tracked separately in [Actions](https://github.com/manglam516/RateLimitX/actions). Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
 
 ## Working agreement
 
@@ -25,6 +25,29 @@ Phase 1 is documentation only. The Phase 2 foundation is the first local commit.
 | 8 · Request logging and usage analytics · 80% | Collect usage without blocking requests. | Request log migration, bounded queue, batch persistence, configurable retention, structured logs, metrics and four analytics APIs. | Healthy writes produce expected summaries. Tests verify scope, metadata privacy, 7-day default retention and continued traffic under queue saturation and writer failure. |
 | 9 · Frontend dashboard · 90% | Expose management and usage flows. | React and TypeScript user and admin dashboards. | Users manage their keys and view their usage. Administrators manage plans, assignments and routes and inspect system usage. API permissions hold independently of UI controls. |
 | 10 · Integration testing, benchmarking and deployment · 100% | Verify the full deployment and report performance. | Compose deployment instructions, integrated CI checks, failure and concurrency results, reproducible k6 workload and benchmark report. | Reproduce the stack from a clean environment, verify health and end-to-end flows, pass correctness checks and compare measured throughput and P95 overhead with both targets. Record any shortfall explicitly. |
+
+## Phase 3 — user authentication and authorization
+
+The [security guide](CONTROL_PLANE_SECURITY.md) contains the API contract, bootstrap runbook, five diagrams and interview revision notes. See [decisions 19–24](ARCHITECTURE_DECISIONS.md#phase-3-control-plane-decisions).
+
+- V2 and V3 upgraded the local V1 schema. The Java 21 application started, health returned UP and an anonymous profile request returned 401. The test launch used disabled admin bootstrap and left the local users table empty.
+- Spring Boot 4.2.0 manages the security resource-server starter. Spring Security 7.2.0 and Nimbus JOSE JWT 10.9.1 provide password and token authentication.
+- Run `./mvnw clean verify` with Java 21 and Docker. The local suite passed 21 tests (3 unit and 18 integration), with zero failures, errors or skips. It covers the initial infrastructure suite, plan values, account creation and races, validation, JWT rejection, admin provisioning, safe DTOs, pagination, authorization and health. The local count excludes the separate packaged-application restart exercise.
+- No Phase 4 management, API key or gateway behavior is verified.
+
+- A separate packaged-application check used disposable PostgreSQL and Redis instances. With no bootstrap setting, no users existed. Opting in created a single administrator. Another startup with a changed password preserved the hash and original login. Missing required settings prevented startup. Both temporary containers and all temporary application processes were stopped.
+- The review checked all three Flyway versions, BIGINT identities, role and email constraints, four TIMESTAMPTZ columns and the absence of future business tables. PostgreSQL used UTC. The development database was checked without creating or modifying real accounts.
+
+### Implementation problems and resolutions
+
+| Observation or risk | Cause | Resolution and evidence |
+| --- | --- | --- |
+| Phase 2 tests had no signing material. | The decoder now requires a private signing key even when a test only probes health. | Supply fresh random test keys through dynamic properties. The full suite passed without sourcing the development file. |
+| Login omitted the authentication challenge on 401. | MVC advice and security filters wrote headers independently. | A shared helper adds WWW-Authenticate to both. HTTP tests now check the header on every expected 401. |
+| Fractional lifetimes could produce inconsistent expiry metadata. | JWT timestamps and expiresIn use whole seconds. | Reject fractional-second durations and keep the documented 1-second to 24-hour range. |
+| A pre-insert duplicate lookup would race. | Independent requests can both see an available address. | Use a unique constraint and targeted ON CONFLICT. The synchronized HTTP test observed one 201, one 409 and one row. |
+| A character count alone accepts oversized BCrypt input. | UTF-8 characters can occupy multiple bytes. | Check code points and bytes separately. Tests accepted 36 two-byte characters and rejected 37. |
+| The local run command reported exit 143 at teardown. | The review explicitly terminated the running Java process after the HTTP checks. | Logs confirmed successful startup followed by graceful shutdown. The separate Maven verification build succeeded. |
 
 ## Phase 2 local verification record
 
@@ -146,19 +169,19 @@ HikariCP 7.1.0 reuses JDBC connections. Each instance can borrow up to 10 connec
 
 Flyway 12.11.0 uses its PostgreSQL module to discover versioned SQL under `src/main/resources/db/migration/`. It records successful versions and checksums in `flyway_schema_history`. V1 revokes schema CREATE from PUBLIC, reinforcing the fresh PostgreSQL 17 default. It creates no business tables. Add subsequent `V<number>__description.sql` files alongside features. Preserve applied files and use a new migration for later changes.
 
-Hibernate `validate` checks mapped entities against the migrated schema. There are no business entities yet. `none` skips validation, `update` mutates the schema automatically, and `create` or `create-drop` can destroy existing data. Flyway owns schema changes.
+Hibernate `validate` checks mapped entities against the migrated schema. At the end of Phase 2 there were no business entities. Phase 3 adds user and plan mappings. `none` skips validation, `update` mutates the schema automatically, and `create` or `create-drop` can destroy existing data. Flyway owns schema changes.
 
-Actuator exposes only health and info over HTTP. Anonymous health reports aggregate status with component details hidden. Default Spring Security protects info and other routes. The generated development password log is suppressed. No JWT or application login flow exists.
+Actuator exposes only health and info over HTTP. Anonymous health reports aggregate status with component details hidden. Phase 2 used default Spring Security with generated password logging suppressed. Phase 3 replaces that access policy with a stateless bearer filter chain.
 
 The Java 21 Wrapper launch on port 8080 applied V1 once. A second launch reported the schema up to date. A temporary loopback diagnostic run showed db and redis UP. With normal settings health returned HTTP 200 UP and anonymous JSON requests to info and env returned 401. Only the Flyway history table existed in the public schema.
 
 ### Step 6 — Testing, CI and Git
 
-JUnit Jupiter 6.1.3 runs the suite. Unit tests can exercise pure logic without Spring or Docker. The current seven integration tests load the full application on a random port with Testcontainers 2.0.5. Dynamic properties point to disposable PostgreSQL and Redis instances on mapped ports. Real services exercise SQL, migration history, serialization and network behavior that mocks cannot verify. Test keys have unique names, expiry and explicit cleanup. The context closes before container shutdown.
+JUnit Jupiter 6.1.3 runs the suite. Unit tests can exercise pure logic without Spring or Docker. The original seven integration tests load the full application on a random port with Testcontainers 2.0.5. Dynamic properties point to disposable PostgreSQL and Redis instances on mapped ports. Real services exercise SQL, migration history, serialization and network behavior that mocks cannot verify. Test keys have unique names, expiry and explicit cleanup. The context closes before container shutdown.
 
 The local Java 21 `./mvnw clean verify` run passed seven tests with no skips, covering context and SQL, Flyway validation and V1 history, Redis round-trip and deletion, public health, endpoint exposure, both infrastructure health indicators and anonymous access restrictions.
 
-The initial Git branch is `main`. No remote was configured at local verification. Inspect `git status --short -uall`, `git check-ignore .env` and `git remote` before publishing. The [CI workflow](../.github/workflows/ci.yml) checks pushes and pull requests targeting main on a Docker-capable Ubuntu runner. It selects Temurin 21, caches Maven downloads and runs the Wrapper through verify. It has no deployment job. Hosted execution is pending repository setup.
+The initial Git branch is `main`. No remote was configured at the Phase 2 review. The Phase 3 checkout tracks origin/main. Inspect `git status --short -uall`, `git check-ignore .env` and `git remote` before publishing. The [CI workflow](../.github/workflows/ci.yml) checks pushes and pull requests targeting main on a Docker-capable Ubuntu runner. It selects Temurin 21, caches Maven downloads and runs the Wrapper through verify. It has no deployment job. Local workflow checks alone cannot establish the hosted result.
 
 ### Troubleshooting
 
