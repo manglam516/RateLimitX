@@ -1,0 +1,38 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Maven and logs
+target/
+logs/
+*.log
+*.log.*
+
+# macOS
+.DS_Store
+._*
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
+application-local.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.p8
+application-secrets.*
+secrets.*
+
+# Temporary files
+*.tmp
+*.swp
+*~
+tmp/

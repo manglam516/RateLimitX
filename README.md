@@ -1,0 +1,50 @@
+# RateLimitX
+
+RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
+
+**Phase 2 locally complete · 10% estimated cumulative completion.** The Java application starts with PostgreSQL and Redis. Seven infrastructure integration tests passed locally. The GitHub Actions workflow passed local linting. Publication and a hosted CI run remain pending.
+
+The gateway will authenticate clients, apply a custom Token Bucket in Redis using atomic Lua operations, and forward allowed traffic to mock Product and Order services. Excess requests receive HTTP 429. If Redis is unavailable, the gateway will reject traffic with HTTP 503.
+
+A single Java 21 Spring Boot application will handle gateway traffic and management APIs. React and TypeScript dashboards will expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
+
+The unverified targets are **1,000+ requests per second** and **P95 gateway overhead of 10 ms or less** under a documented workload.
+
+| Document | What to look for |
+| --- | --- |
+| [Engineering blueprint](docs/ENGINEERING_BLUEPRINT.md) | Requirements, request flow, schema, API examples, security and verification |
+| [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Deliverables and completion criteria for all ten phases |
+| [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) | Alternatives, rationale and limitations |
+
+## Local development
+
+Use JDK 21, Docker with Compose and the included Maven Wrapper. The verified macOS setup used Temurin 21.0.13.1, Maven 3.10.2, Docker 29.8.2 and Compose 5.5.1. The application uses Spring Boot 4.2.0 and Spring Cloud 2026.0.0 with Gateway Server MVC 5.1.0.
+
+On a fresh checkout with a new database volume, create a private local configuration once. Skip this block if you already have a working `.env`. An existing volume needs its original password.
+
+```sh
+if [ ! -e .env ]; then
+  (umask 077 && cp .env.example .env)
+fi
+```
+
+Fill the empty password in a private editor with a unique, randomly generated value. Use shell-safe values such as random hex. Keep the example free of secrets. From the project root on macOS, run the following in a trusted shell with tracing off.
+
+```sh
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+export PATH="$JAVA_HOME/bin:$PATH"
+docker compose config -q
+docker compose up -d --wait
+(
+  set -a
+  . ./.env
+  set +a
+  ./mvnw spring-boot:run
+)
+```
+
+In a second terminal, check `curl -fsS http://127.0.0.1:8080/actuator/health`. Expect status UP. Use your configured port if different. Stop the application with Ctrl+C, then use `docker compose stop` to retain local data.
+
+For tests, select Java 21 and start Docker. Run `./mvnw clean test` or `./mvnw clean verify` for the full CI build. Testcontainers supplies isolated services without Compose or a local `.env`.
+
+See the [development guide](docs/DEVELOPMENT_ROADMAP.md#phase-2-steps-46-application-and-test-setup) for IntelliJ, environment variables, migrations, CI and troubleshooting.
