@@ -2,8 +2,8 @@ package com.ratelimitx.user;
 
 import java.util.List;
 
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import com.ratelimitx.common.Pagination;
+import com.ratelimitx.plan.PlanService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.*;
@@ -17,8 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService implements UserDetailsService {
     private final UserRepository users;
     private final PasswordEncoder passwords;
+    private final PlanService plans;
 
-    public UserService(UserRepository users, PasswordEncoder passwords) {
+    public UserService(UserRepository users, PasswordEncoder passwords, PlanService plans) {
+        this.plans = plans;
         this.users = users;
         this.passwords = passwords;
     }
@@ -55,13 +57,17 @@ public class UserService implements UserDetailsService {
         return users.findById(id).orElseThrow(() -> new BadCredentialsException("Unknown subject")).view();
     }
 
+    @Transactional
+    public UserView assignPlan(long id, long planId) {
+        var account = users.lockById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        account.assign(plans.require(planId));
+        return account.view();
+    }
+
     record UsersPage(List<UserView> users, int page, int size, long totalElements) {}
 
     UsersPage list(int page, int size) {
-        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        var result = users.findAllBy(PageRequest.of(page, size, Sort.by("id"))).map(UserAccount::view);
+        var result = users.findAllBy(Pagination.byId(page, size)).map(UserAccount::view);
         return new UsersPage(result.getContent(), page, size, result.getTotalElements());
     }
 }

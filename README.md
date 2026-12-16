@@ -2,7 +2,9 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
-**Phase 3 · User authentication and authorization · 20% milestone.** Registration, JWT login, authenticated profiles and admin-only user listing passed local verification. The Java 21 suite passed 21 tests. See [GitHub Actions](https://github.com/manglam516/RateLimitX/actions) for per-commit CI results.
+**Phase 3 · User authentication and authorization · 20% milestone.** Registration, JWT login, authenticated profiles and admin-only user listing passed local verification. The Phase 3 Java 21 suite passed 21 tests. See [GitHub Actions](https://github.com/manglam516/RateLimitX/actions) for per-commit CI results.
+
+**Phase 4 · API keys, plans and policies · 30% milestone.** The [API keys and policies guide](docs/API_KEYS_AND_POLICIES.md) covers JWT-protected key management, one-time secret delivery, plan updates and owner-scoped policy resolution. All 38 local tests passed. API key authentication is internal only. Gateway filters and rate limiting are deferred.
 
 See the [Control Plane security guide](docs/CONTROL_PLANE_SECURITY.md) for API exchanges, one-time administrator provisioning, security diagrams and interview questions.
 

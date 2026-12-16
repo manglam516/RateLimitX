@@ -1,6 +1,6 @@
 # Phase 3 — Control Plane security
 
-**Phase 3 implemented and verified locally.** This guide covers management requests in the existing MVC application. Read the [blueprint](ENGINEERING_BLUEPRINT.md) for future gateway traffic and the [decision records](ARCHITECTURE_DECISIONS.md) for architectural context. All examples use fictitious values. Use HTTPS outside local development.
+**Phase 3 implemented and verified locally.** This guide records the Phase 3 management surface. See [Phase 4 permissions](API_KEYS_AND_POLICIES.md#management-api) for additional JWT-protected routes and the boundary between ADMIN rights and key ownership. Read the [blueprint](ENGINEERING_BLUEPRINT.md) for future gateway traffic and the [decision records](ARCHITECTURE_DECISIONS.md) for architectural context. All examples use fictitious values. Use HTTPS outside local development.
 
 ## Setup and operation
 
@@ -158,7 +158,7 @@ flowchart TD
     R -->|No| X["403 default deny"]
 ```
 
-Only the exact approved health GET is public among Actuator endpoints. Info remains in the Actuator inventory but access is denied. Sending invalid bearer credentials can fail before route authorization, even on a public path.
+The diagram shows the Phase 3 allowlist. Phase 4 extends it with the methods in the [management API](API_KEYS_AND_POLICIES.md#management-api). Only the exact approved health GET is public among Actuator endpoints. Info remains in the Actuator inventory but access is denied. Sending invalid bearer credentials can fail before route authorization, even on a public path.
 
 ### Errors
 
@@ -207,7 +207,7 @@ erDiagram
     }
 ```
 
-The [full conceptual model](ENGINEERING_BLUEPRINT.md#postgresql-data-model) also describes future API keys, routes and logs. There is no plan management endpoint in Phase 3.
+The [full conceptual model](ENGINEERING_BLUEPRINT.md#postgresql-data-model) also describes API keys added in V4 and future routes and logs. There is no plan management endpoint in Phase 3.
 
 ## Security concepts and interview revision
 
@@ -251,7 +251,7 @@ Each example refers to the implementation in [the Java feature packages](../src/
 
 Local tests use real PostgreSQL and Redis, random test signing material and HTTP requests through Spring Security. A synthetic token in the rejection test isolates signature, issuer and algorithm validation. The successful administrator path separately uses a real password login. Tests exercise no frontend or public deployment.
 
-API keys, plan changes, gateway filters, quotas, analytics and dashboards remain deferred. Refresh tokens, token revocation, session distribution, password reset, automatic key rotation and browser integration are outside this implementation. HS256 relies on trusted replicas and synchronized time. The decoder allows no timestamp grace period.
+Phase 4 adds key and plan management. Gateway filters, quotas, analytics and dashboards remain deferred. Refresh tokens, token revocation, session distribution, password reset, automatic key rotation and browser integration are outside this implementation. HS256 relies on trusted replicas and synchronized time. The decoder allows no timestamp grace period.
 
 
 ### Final review notes

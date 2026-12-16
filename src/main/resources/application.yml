@@ -11,6 +11,9 @@ spring:
     hikari:
       maximum-pool-size: 10
       connection-timeout: 10000
+      # PostgreSQL constraint error details can contain complete credential rows.
+      data-source-properties:
+        logServerErrorDetail: false
   jpa:
     hibernate:
       ddl-auto: validate

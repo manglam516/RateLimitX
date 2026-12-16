@@ -75,3 +75,16 @@ The [security guide](CONTROL_PLANE_SECURITY.md) includes executable setup instru
 The same bearer challenge now covers MVC login failures and filter-level 401 responses. Spring Security still calculates permissions before invoking controllers. A transaction selects FREE during the insert, so callers cannot supply plan IDs. The admin listing fetches each page with its to-one plan association. This avoids per-row lookups at the cost of a join and a possible count query.
 
 **Interview question — Why verify the exposed Actuator endpoint inventory as well as anonymous responses?** An endpoint can be registered yet hidden by a 401 response. Checking the inventory confirms that only health and info are registered for web use. Permission tests separately verify the access policy.
+
+## Phase 4 keys and policies
+
+The [engineering guide](API_KEYS_AND_POLICIES.md) provides the flows, worked examples, limitations and interview questions for these decisions. Decisions 09, 13 and 19–24 still apply.
+
+| Decision and purpose | Implementation and rationale | Alternatives and trade-offs |
+| --- | --- | --- |
+| 25 · Separate management from client authentication | JWT subjects manage credentials. An internal lookup resolves active API keys to safe identities. Keeping the two credentials separate prevents using a client key to issue more keys. | A public validation endpoint would provide an unnecessary credential oracle. Integration with gateway traffic remains deferred. |
+| 26 · Minimize stored secrets | Generate 32 random bytes and store only a SHA-256 digest and display prefix. The creation response is non-cacheable. One unique index resolves hashes and arbitrates collisions. | Reversible encryption permits recovery but introduces a decryption key. BCrypt works for low-entropy passwords but would require separate candidate identification. A lost key needs replacement. |
+| 27 · Preserve ownership and history | Scope reads and writes by owner and ID. Soft revoke with a conditional update. Use the same 404 for missing and foreign keys. | Hard deletion saves space but removes history. An ADMIN role grants policy permissions only. A prefix cannot identify the owner. |
+| 28 · Resolve effective policy in a projection | Join active key, user and plan in one statement. Construct an immutable identity and validated policy without loading credentials into the result. | A separate per-key policy would drift after reassignment. A cache might reduce latency but can delay revocation. There is no cache or duplicate policy table. |
+| 29 · Serialize administrative edits | Use JPA pessimistic write locks on the affected row before editing. Partial updates preserve omitted fields. Assigning the current plan leaves the user untouched. | Optimistic versions can detect stale client intent at the cost of retry handling. Row locks block competing writers and do not detect stale intentions for the same field. |
+| 30 · Bound numeric policy inputs | Accept positive JSON integers through one million for each policy value. This keeps individual scaled values small and rejects accidental fractional truncation. | Larger or fractional policies would require an explicit precision model. Bounds do not settle token arithmetic or the treatment of existing Redis buckets. |

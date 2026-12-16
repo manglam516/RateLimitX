@@ -18,6 +18,14 @@ public class UserAccount {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Plan plan;
     private Instant createdAt;
+    private Instant updatedAt;
+
+    void assign(Plan next) {
+        if (!plan.getId().equals(next.getId())) {
+            plan = next;
+            updatedAt = Instant.now();
+        }
+    }
 
     protected UserAccount() {}
 

@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 documentation is complete. Phase 2 established the local environment. Phase 3 reached its local verification gate at the 20% milestone. Remote CI is tracked separately in [Actions](https://github.com/manglam516/RateLimitX/actions). Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
+Phase 1 documentation is complete. Phase 2 established the local environment. Phase 3 is complete at the 20% milestone. Phase 4 passed local verification at the 30% milestone. Remote CI is tracked separately in [Actions](https://github.com/manglam516/RateLimitX/actions). Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
 
 ## Working agreement
 
@@ -26,6 +26,21 @@ Phase 1 is documentation only. The Phase 2 foundation is the first local commit.
 | 9 · Frontend dashboard · 90% | Expose management and usage flows. | React and TypeScript user and admin dashboards. | Users manage their keys and view their usage. Administrators manage plans, assignments and routes and inspect system usage. API permissions hold independently of UI controls. |
 | 10 · Integration testing, benchmarking and deployment · 100% | Verify the full deployment and report performance. | Compose deployment instructions, integrated CI checks, failure and concurrency results, reproducible k6 workload and benchmark report. | Reproduce the stack from a clean environment, verify health and end-to-end flows, pass correctness checks and compare measured throughput and P95 overhead with both targets. Record any shortfall explicitly. |
 
+## Phase 4 — API keys, plans and policies
+
+**Phase 4 passed local verification.** See [API contracts, diagrams and interview questions](API_KEYS_AND_POLICIES.md) and [architecture decisions](ARCHITECTURE_DECISIONS.md#phase-4-keys-and-policies).
+
+- V4 added only api_keys to the existing V1–V3 database. Fresh PostgreSQL Testcontainers and the development upgrade passed Hibernate validation. Local startup returned health UP and both key and plan listing denied anonymous access. No development keys were created.
+- The local Java 21 Wrapper suite passed 38 tests (7 unit and 31 integration), with no failures, errors or skips. It includes the Phase 2 and 3 coverage, key format and digest tests, real JWT and database checks, concurrent DELETE and PATCH requests and policy resolution after reassignment.
+- A packaged Phase 3 application and its Phase 4 successor ran against the same disposable database. V4 preserved the previous account and its JWT continued to work through plan reassignment. Phase 5 gateway integration, balance adjustment, Redis caching, Lua and enforcement are outside these results.
+
+| Problem | Root cause | Correction and lesson |
+| --- | --- | --- |
+| A numeric label returned 201 instead of 400. | JSON binding coerced a number into a string before validation. | Require a JSON string before stripping and checking the name. A regression test asserts 400 and verifies no key was saved. Validate wire types before coercion. |
+| The prior default-deny test expected plan listing to be forbidden. | The previous phase had no plan API. | Assert authenticated listing works and retain a denial assertion on future route management. Keep negative tests on paths that remain closed. |
+| Revocation races could replace the first timestamp. | A read followed by an unconditional write leaves competing writers free to update the same row. | Guard the update with revoked_at IS NULL and check ownership for zero rows. Two synchronized DELETE requests returned 204 and a subsequent repeat preserved the timestamp. |
+| Simultaneous partial edits could overwrite independent fields. | Merging into an unlocked stale entity can write the older value back. | Lock the plan before reading and merging. The two-field concurrency test preserved both changes. The test exercises a race, while the row lock supplies the serialization guarantee. |
+
 ## Phase 3 — user authentication and authorization
 
 The [security guide](CONTROL_PLANE_SECURITY.md) contains the API contract, bootstrap runbook, five diagrams and interview revision notes. See [decisions 19–24](ARCHITECTURE_DECISIONS.md#phase-3-control-plane-decisions).
@@ -33,7 +48,7 @@ The [security guide](CONTROL_PLANE_SECURITY.md) contains the API contract, boots
 - V2 and V3 upgraded the local V1 schema. The Java 21 application started, health returned UP and an anonymous profile request returned 401. The test launch used disabled admin bootstrap and left the local users table empty.
 - Spring Boot 4.2.0 manages the security resource-server starter. Spring Security 7.2.0 and Nimbus JOSE JWT 10.9.1 provide password and token authentication.
 - Run `./mvnw clean verify` with Java 21 and Docker. The local suite passed 21 tests (3 unit and 18 integration), with zero failures, errors or skips. It covers the initial infrastructure suite, plan values, account creation and races, validation, JWT rejection, admin provisioning, safe DTOs, pagination, authorization and health. The local count excludes the separate packaged-application restart exercise.
-- No Phase 4 management, API key or gateway behavior is verified.
+- Phase 3 verification did not cover Phase 4 management or gateway behavior.
 
 - A separate packaged-application check used disposable PostgreSQL and Redis instances. With no bootstrap setting, no users existed. Opting in created a single administrator. Another startup with a changed password preserved the hash and original login. Missing required settings prevented startup. Both temporary containers and all temporary application processes were stopped.
 - The review checked all three Flyway versions, BIGINT identities, role and email constraints, four TIMESTAMPTZ columns and the absence of future business tables. PostgreSQL used UTC. The development database was checked without creating or modifying real accounts.

@@ -2,6 +2,8 @@ package com.ratelimitx.user;
 
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -17,6 +19,10 @@ interface UserRepository extends Repository<UserAccount, Long> {
 
     @EntityGraph(attributePaths = "plan")
     Optional<UserAccount> findById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserAccount u where u.id = :id")
+    Optional<UserAccount> lockById(long id);
 
     // Only an email conflict is a duplicate. A missing FREE plan must fail the transaction.
     @Modifying

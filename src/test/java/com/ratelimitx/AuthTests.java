@@ -180,7 +180,8 @@ class AuthTests extends IntegrationTest {
         request(ADMIN + "?size=101", null, token, 400);
         request(ADMIN + "?page=-1", null, token, 400);
         request(ADMIN + "?page=bad", null, token, 400);
-        request("/api/v1/plans", null, token, 403);
+        request("/api/v1/plans", null, token, 200);
+        request("/api/v1/admin/routes", null, token, 403);
     }
 
     private AdminBootstrap bootstrap(String secret) {

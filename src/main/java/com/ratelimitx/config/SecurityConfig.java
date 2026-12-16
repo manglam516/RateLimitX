@@ -19,7 +19,9 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 
 @Configuration(proxyBeanMethods = false)
@@ -52,7 +54,12 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(GET, "/actuator/health").permitAll()
-                        .requestMatchers(GET, "/api/v1/users/me").authenticated()
+                        .requestMatchers(GET, "/api/v1/users/me", "/api/v1/plans", "/api/v1/keys",
+                                "/api/v1/keys/{id}").authenticated()
+                        .requestMatchers(POST, "/api/v1/keys").authenticated()
+                        .requestMatchers(DELETE, "/api/v1/keys/{id}").authenticated()
+                        .requestMatchers(PATCH, "/api/v1/admin/plans/{id}",
+                                "/api/v1/admin/users/{id}/plan").hasRole("ADMIN")
                         .requestMatchers(GET, "/api/v1/admin/users").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
