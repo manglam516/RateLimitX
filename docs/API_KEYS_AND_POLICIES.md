@@ -1,6 +1,6 @@
 # Phase 4 — API keys, plans and policies
 
-**Implemented and verified locally.** The Control Plane can issue, inspect and revoke keys, read plans and administer their limits and assignments. The internal authentication service resolves a key to an immutable user policy. No gateway endpoint accepts API keys yet. No request is metered.
+**Implemented and verified locally.** The Control Plane can issue, inspect and revoke keys, read plans and administer their limits and assignments. The internal authentication service resolves a key to an immutable user policy. The [Phase 5 gateway](GATEWAY.md) now calls that same service for routed requests. No request is metered.
 
 Use the [startup instructions](../README.md#local-development) and [JWT login and administrator guide](CONTROL_PLANE_SECURITY.md). This phase adds no environment variables. Flyway applies [V4](../src/main/resources/db/migration/V4__create_api_keys.sql) automatically. Use HTTPS outside local development. Keep keys and JWTs out of URLs, logs, screenshots, chat, key names and source control.
 

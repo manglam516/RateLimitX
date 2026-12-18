@@ -37,6 +37,30 @@ services:
       timeout: 3s
       retries: 10
 
+  product-service: &mock
+    image: node:24.13.0-alpine
+    command: ["node", "/mock.mjs"]
+    user: "65534:65534"
+    read_only: true
+    volumes:
+      - ./mocks/server.mjs:/mock.mjs:ro
+    environment:
+      SERVICE: product
+    ports:
+      - "127.0.0.1:${PRODUCT_PORT:-18081}:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  order-service:
+    <<: *mock
+    environment:
+      SERVICE: order
+    ports:
+      - "127.0.0.1:${ORDER_PORT:-18082}:8080"
+
 volumes:
   postgres_data:
   redis_data:

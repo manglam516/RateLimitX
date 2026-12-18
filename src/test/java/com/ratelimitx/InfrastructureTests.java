@@ -33,7 +33,7 @@ class InfrastructureTests extends IntegrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-                .startsWith("1", "2", "3");
+                .containsExactly("1", "2", "3", "4", "5");
     }
 
     @Test

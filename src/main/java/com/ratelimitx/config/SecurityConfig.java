@@ -1,6 +1,12 @@
 package com.ratelimitx.config;
 
 import java.util.List;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import com.ratelimitx.gateway.GatewayAuthenticationFilter;
+import com.ratelimitx.apikey.ApiKeyAuthenticationService;
+import com.ratelimitx.route.RouteService;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 
 import com.ratelimitx.common.ApiErrors;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +45,24 @@ class SecurityConfig {
     }
 
     @Bean
+    RequestRejectedHandler rejected(ApiErrors errors) {
+        return (request, response, failure) -> errors.write(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain gateway(HttpSecurity http, RouteService routes,
+                                ApiKeyAuthenticationService keys, ApiErrors errors) {
+        return http.securityMatcher("/gateway/**")
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(c -> c.disable()).logout(l -> l.disable()).requestCache(c -> c.disable())
+                .addFilterBefore(new GatewayAuthenticationFilter(routes, keys, errors),
+                        AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(a -> a.anyRequest().hasAuthority("GATEWAY"))
+                .build();
+    }
+
+    @Bean
     SecurityFilterChain management(HttpSecurity http, ApiErrors errors) {
         AuthenticationEntryPoint unauthorized = (req, res, ex) -> errors.write(res, HttpStatus.UNAUTHORIZED);
         AccessDeniedHandler forbidden = (req, res, ex) -> errors.write(res, HttpStatus.FORBIDDEN);
@@ -60,6 +84,10 @@ class SecurityConfig {
                         .requestMatchers(DELETE, "/api/v1/keys/{id}").authenticated()
                         .requestMatchers(PATCH, "/api/v1/admin/plans/{id}",
                                 "/api/v1/admin/users/{id}/plan").hasRole("ADMIN")
+                        .requestMatchers(GET, "/api/v1/admin/routes", "/api/v1/admin/routes/{id}").hasRole("ADMIN")
+                        .requestMatchers(POST, "/api/v1/admin/routes").hasRole("ADMIN")
+                        .requestMatchers(PATCH, "/api/v1/admin/routes/{id}").hasRole("ADMIN")
+                        .requestMatchers(DELETE, "/api/v1/admin/routes/{id}").hasRole("ADMIN")
                         .requestMatchers(GET, "/api/v1/admin/users").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))

@@ -12,7 +12,7 @@ public class ApiKeyAuthenticationService {
         this.keys = keys;
     }
 
-    // For the future gateway filter. Never expose this lookup as an HTTP endpoint.
+    // For the gateway filter. Never expose this lookup as an HTTP endpoint.
     @Transactional(readOnly = true)
     public ApiKeyIdentity authenticate(String rawKey) {
         if (!ApiKeyGenerator.validFormat(rawKey)) {

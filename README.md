@@ -2,15 +2,17 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
+**Phase 5 · API gateway and request routing · 40% milestone. All 50 local tests passed.** The [gateway guide](docs/GATEWAY.md) covers route creation, API key forwarding tests and troubleshooting. Existing checkouts should merge the five gateway settings from `.env.example` into their private `.env`. No routes are seeded. Quota enforcement remains future work.
+
 **Phase 3 · User authentication and authorization · 20% milestone.** Registration, JWT login, authenticated profiles and admin-only user listing passed local verification. The Phase 3 Java 21 suite passed 21 tests. See [GitHub Actions](https://github.com/manglam516/RateLimitX/actions) for per-commit CI results.
 
-**Phase 4 · API keys, plans and policies · 30% milestone.** The [API keys and policies guide](docs/API_KEYS_AND_POLICIES.md) covers JWT-protected key management, one-time secret delivery, plan updates and owner-scoped policy resolution. All 38 local tests passed. API key authentication is internal only. Gateway filters and rate limiting are deferred.
+**Phase 4 · API keys, plans and policies · 30% milestone.** The [API keys and policies guide](docs/API_KEYS_AND_POLICIES.md) covers JWT-protected key management, one-time secret delivery, plan updates and owner-scoped policy resolution. All 38 local tests passed. At the Phase 4 checkpoint API key authentication was internal only.
 
 See the [Control Plane security guide](docs/CONTROL_PLANE_SECURITY.md) for API exchanges, one-time administrator provisioning, security diagrams and interview questions.
 
-The gateway will authenticate clients, apply a custom Token Bucket in Redis using atomic Lua operations, and forward allowed traffic to mock Product and Order services. Excess requests receive HTTP 429. If Redis is unavailable, the gateway will reject traffic with HTTP 503.
+The gateway authenticates clients and forwards traffic to mock Product and Order services. Future phases will add a custom Token Bucket with atomic Redis Lua operations, HTTP 429 for excess traffic and HTTP 503 when the limiter cannot reach Redis.
 
-A single Java 21 Spring Boot application will handle gateway traffic and management APIs. React and TypeScript dashboards will expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
+A single Java 21 Spring Boot application handles gateway traffic and management APIs. React and TypeScript dashboards will expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
 
 The unverified targets are **1,000+ requests per second** and **P95 gateway overhead of 10 ms or less** under a documented workload.
 

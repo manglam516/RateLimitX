@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 documentation is complete. Phase 2 established the local environment. Phase 3 is complete at the 20% milestone. Phase 4 passed local verification at the 30% milestone. Remote CI is tracked separately in [Actions](https://github.com/manglam516/RateLimitX/actions). Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
+Phase 1 documentation is complete. Phase 2 established the local environment. Phase 3 is complete at the 20% milestone. Phase 4 passed local verification at the 30% milestone. Phase 5 passed local verification at the 40% milestone. Remote CI is tracked separately in [Actions](https://github.com/manglam516/RateLimitX/actions). Percentages estimate cumulative project completion. The [blueprint](ENGINEERING_BLUEPRINT.md) defines the contracts and the [decision records](ARCHITECTURE_DECISIONS.md) explain the choices.
 
 ## Working agreement
 
@@ -205,3 +205,9 @@ The initial Git branch is `main`. No remote was configured at the Phase 2 review
 - For unresolved placeholders, reload the trusted file in the launch environment. For authentication failures, compare the local settings privately with the original volume setup. Editing the file cannot change an existing database role.
 - For migration validation errors, inspect the recorded versions and restore any edited migration from its authoritative copy. Avoid deleting volumes or disabling validation.
 - For test failures, inspect `target/surefire-reports/` locally and verify that Docker can pull the pinned images. The development stack does not need to be running.
+
+## Phase 5 implementation record
+
+The [routing guide](GATEWAY.md) records V5, ADMIN route management, separate API key security, dynamic forwarding, transport restrictions, mock services and failure cases. Local Java 21 Wrapper verification passed 47 tests (10 unit and 37 integration, zero errors, failures or skips). The packaged application applied V5 on a disposable database. Health, rewritten GET, JSON echo, upstream 500 and gateway 504 passed with both Compose services. Previous phase results above remain historical.
+
+Final Java 21 review passed 50 tests (10 unit and 40 integration, zero failures, skips or errors). The packaged Phase 4 application created an isolated account and key. Phase 5 preserved V1–V4 checksums, added V5, authenticated the existing key, reached both mocks and enforced live destination changes, disable, re-enable and key revocation. The [review notes](GATEWAY.md#final-review-notes) explain the additional regression tests. No rate-limit implementation or throughput measurement was included.

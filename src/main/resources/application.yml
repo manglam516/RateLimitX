@@ -51,3 +51,8 @@ auth:
     name: ${ADMIN_NAME:}
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+
+gateway:
+  origins: ${GATEWAY_ORIGINS:}
+  connect-ms: ${GATEWAY_CONNECT_MS:2000}
+  response-ms: ${GATEWAY_RESPONSE_MS:5000}

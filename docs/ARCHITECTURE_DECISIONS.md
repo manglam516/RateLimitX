@@ -88,3 +88,19 @@ The [engineering guide](API_KEYS_AND_POLICIES.md) provides the flows, worked exa
 | 28 · Resolve effective policy in a projection | Join active key, user and plan in one statement. Construct an immutable identity and validated policy without loading credentials into the result. | A separate per-key policy would drift after reassignment. A cache might reduce latency but can delay revocation. There is no cache or duplicate policy table. |
 | 29 · Serialize administrative edits | Use JPA pessimistic write locks on the affected row before editing. Partial updates preserve omitted fields. Assigning the current plan leaves the user untouched. | Optimistic versions can detect stale client intent at the cost of retry handling. Row locks block competing writers and do not detect stale intentions for the same field. |
 | 30 · Bound numeric policy inputs | Accept positive JSON integers through one million for each policy value. This keeps individual scaled values small and rejects accidental fractional truncation. | Larger or fractional policies would require an explicit precision model. Bounds do not settle token arithmetic or the treatment of existing Redis buckets. |
+
+## Phase 5 routing decisions
+
+See the [gateway guide](GATEWAY.md) for examples, diagrams, HTTP contracts and interview drills.
+
+| Decision | Alternatives and rationale | Cost and review trigger |
+| --- | --- | --- |
+| One MVC functional route invokes Gateway MVC’s RestClientProxyExchange with a validated URI | Static beans require rebuilding routes. The higher-level handler rebuilds request parameters. The exchange lets us keep the raw query and delegate streaming to Gateway. A controller proxy would duplicate transport code. | This couples us to the MVC exchange API. Rerun byte-level tests on upgrades. |
+| Read the longest enabled PostgreSQL prefix for each request | A trie or replicated cache reduces lookup time but demands invalidation after every edit. A single statement sees committed changes across instances. | The prefix predicate can scan the route table. Measure before optimizing. |
+| Serialize edits using a row write lock and constrain uniqueness in V5 | Optimistic versions would need client conflict handling. A row lock cannot exclude a concurrent insert for an absent prefix, so the unique constraint remains essential. | Simultaneous edits block. Last writer wins on a shared field. Disabled prefixes stay reserved. |
+| Separate servlet security chains and exact origins | A combined credential resolver invites JWT fallback. A destination blocklist cannot enumerate all private services. Keep permissions independent and restrict even an administrator to operator-approved origins. | Operators must maintain configuration. DNS and egress restrictions remain necessary. |
+| Use Boot-managed Apache HttpClient 5 | The transport lets us turn off redirects, cookies, retries and decompression, validate DNS answers and bound pool acquisition, connection and response waits independently. | One direct dependency and synchronous worker occupancy. A timeout cannot undo a completed upstream write. |
+
+### Preserve the declared representation
+
+Read permitted request fields from the servlet before applying Connection exclusions. MVC's normalized header view inferred a charset in the socket regression test. Forwarding unchanged bytes with inferred metadata could change decoding. Reading original values preserves the client's media type while retaining the explicit field allowlist. See the [socket experiment](GATEWAY.md#final-review-notes).

@@ -22,9 +22,13 @@ public class ApiErrors {
     }
 
     public void write(HttpServletResponse response, HttpStatus status) throws IOException {
+        write(response, status, "Bearer");
+    }
+
+    public void write(HttpServletResponse response, HttpStatus status, String scheme) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        challengeIfUnauthorized(response, status);
+        if (status == HttpStatus.UNAUTHORIZED) response.setHeader(HttpHeaders.WWW_AUTHENTICATE, scheme);
         mapper.writeValue(response.getOutputStream(), problem(status));
     }
 
@@ -52,7 +56,7 @@ public class ApiErrors {
     private ProblemDetail problem(HttpStatus status) {
         String detail = switch (status) {
             case BAD_REQUEST -> "Invalid request.";
-            case CONFLICT -> "Email already registered.";
+            case CONFLICT -> "Resource already exists.";
             case UNAUTHORIZED -> "Authentication failed.";
             case FORBIDDEN -> "Insufficient permissions.";
             default -> status.getReasonPhrase();

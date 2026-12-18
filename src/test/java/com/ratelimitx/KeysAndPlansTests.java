@@ -1,112 +1,23 @@
 package com.ratelimitx;
 
-import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
-import com.ratelimitx.apikey.ApiKeyAuthenticationService;
 import com.ratelimitx.ratelimit.RateLimitPolicy;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.*;
 
-class KeysAndPlansTests extends IntegrationTest {
-    private static final String KEYS = "/api/v1/keys";
-    private static final String PLANS = "/api/v1/plans";
-    private static final String POLICY = "/api/v1/admin/plans/";
-    private static final String ADMIN_EMAIL = "operator@example.org";
-    private static final String PASSWORD = UUID.randomUUID().toString();
-
-    @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired ApiKeyAuthenticationService authentication;
-    private final HttpClient client = HttpClient.newHttpClient();
-
-    @DynamicPropertySource
-    static void bootstrap(DynamicPropertyRegistry properties) {
-        properties.add("auth.bootstrap.enabled", () -> true);
-        properties.add("auth.bootstrap.email", () -> ADMIN_EMAIL);
-        properties.add("auth.bootstrap.name", () -> "Operator");
-        properties.add("auth.bootstrap.password", () -> PASSWORD);
-    }
-
-    @AfterEach
-    void closeClient() {
-        client.close();
-    }
-
-    private JsonNode call(String method, String path, String token, Object body, int expected) throws Exception {
-        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .header("Accept", "application/json").timeout(Duration.ofSeconds(15));
-        if (token != null) {
-            builder.header("Authorization", "Bearer " + token);
-        }
-        if (body != null) {
-            builder.header("Content-Type", "application/json");
-        }
-        var payload = body == null ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body));
-        var response = client.send(builder.method(method, payload).build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).as(method + " " + path).isEqualTo(expected);
-        if (expected == 204) {
-            assertThat(response.body()).isEmpty();
-            return null;
-        }
-        assertThat(response.body().matches("(?s).*[a-fA-F0-9]{64}.*")).isFalse();
-        assertThat(response.body().contains("keyHash") || response.body().contains("key_hash")
-                || response.body().contains("passwordHash")).isFalse();
-        if (expected == 201 && path.equals(KEYS)) {
-            assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
-        } else {
-            assertThat(response.body().matches("(?s).*rlx_[A-Za-z0-9_-]{43}.*")).isFalse();
-        }
-        var value = json.readTree(response.body());
-        if (expected >= 400) {
-            assertThat(response.headers().firstValue("Content-Type").orElse(""))
-                    .startsWith("application/problem+json");
-            assertThat(value.get("status").asInt()).isEqualTo(expected);
-        }
-        return value;
-    }
-
-    private String login(String email) throws Exception {
-        return call("POST", "/api/v1/auth/login", null, Map.of("email", email, "password", PASSWORD), 200)
-                .get("accessToken").asString();
-    }
-
-    private String user() throws Exception {
-        String email = UUID.randomUUID() + "@example.org";
-        call("POST", "/api/v1/auth/register", null,
-                Map.of("email", email, "name", "Client", "password", PASSWORD), 201);
-        return login(email);
-    }
-
-    private JsonNode create(String token) throws Exception {
-        return call("POST", KEYS, token, Map.of("name", "  Build agent  "), 201);
-    }
-
-    private long planId(String name) {
-        return jdbc.queryForObject("SELECT id FROM plans WHERE name=?", Long.class, name);
-    }
-
-    private String raw(JsonNode created) {
-        return created.get("apiKey").asString();
-    }
-
+class KeysAndPlansTests extends ManagementTest {
     private void rejected(String credential) {
         assertThatThrownBy(() -> authentication.authenticate(credential))
                 .isInstanceOf(BadCredentialsException.class).hasMessage("Invalid API key");
@@ -316,7 +227,7 @@ class KeysAndPlansTests extends IntegrationTest {
         call("POST", KEYS, "invalid.token.format", Map.of("name", "denied"), 401);
         call("GET", KEYS, raw(create(user)), null, 401);
         call("POST", KEYS + "/validate", user, Map.of(), 403);
-        call("GET", "/gateway/products/1", user, null, 403);
+        call("GET", "/gateway/products/1", user, null, 404);
     }
 
     @Test
