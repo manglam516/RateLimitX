@@ -1,20 +1,16 @@
 package com.ratelimitx.config;
 
-import com.ratelimitx.ratelimit.InMemoryTokenBucket;
+import io.lettuce.core.ClientOptions;
+import org.springframework.boot.data.redis.autoconfigure.LettuceClientOptionsBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
 class RateLimitConfig {
     @Bean
-    java.util.function.LongSupplier monotonicClock() {
-        return System::nanoTime;
-    }
-
-    @Bean
-    InMemoryTokenBucket tokenBucket(java.util.function.LongSupplier clock) {
-        return new InMemoryTokenBucket(clock);
+    LettuceClientOptionsBuilderCustomizer rejectAmbiguousReplay() {
+        // Lettuce filters OUT matching commands when rebuilding the disconnected queue.
+        return options -> options.disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
+                .replayFilter(command -> true);
     }
 }

@@ -11,6 +11,8 @@ import jakarta.persistence.Table;
 public class Plan {
     @Id
     private Long id;
+    @jakarta.persistence.Version
+    private long policyRevision;
     private String name;
     private int refillRate;
     private int burstCapacity;

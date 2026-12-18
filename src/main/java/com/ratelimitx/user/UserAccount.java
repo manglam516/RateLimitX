@@ -10,6 +10,8 @@ import jakarta.persistence.*;
 public class UserAccount {
     @Id
     private Long id;
+    @jakarta.persistence.Version
+    private long assignmentRevision;
     private String name;
     private String email;
     private String passwordHash;

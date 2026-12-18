@@ -1,6 +1,8 @@
 # Phase 6 — Local Token Bucket
 
-One running Java process enforces a burst and a sustained rate for each authenticated user. Restarting loses balances. Two instances have independent budgets. Distributed enforcement and benchmarks remain future work.
+This guide records the Phase 6 reference implementation. See [Phase 7](DISTRIBUTED_LIMITING.md) for the current Redis runtime.
+
+One running Java process enforces a burst and a sustained rate for each authenticated user. Restarting loses balances. Two instances have independent budgets. Phase 7 replaces this runtime. Performance benchmarks remain future work.
 
 ## Where admission happens
 
@@ -81,4 +83,4 @@ flowchart LR
 
 The Java 21 suite used a frozen clock for a 32-request HTTP burst across two routes and two keys for the same FREE user. Exactly ten calls reached the upstreams. Each successful remaining count from nine to zero appeared once. The other 22 calls received 429, zero remaining and Retry-After 1. The separate 200-task unit race interleaved cleanup with admission. These are correctness checks, not throughput measurements.
 
-A packaged application with disposable PostgreSQL and Redis used the real monotonic clock and both Compose services. A temporary capacity of two made the sequence easy to reproduce. A Product 500 consumed the first token, Order consumed the second, and the next request was rejected. Management still worked. After 1.05 seconds another key for the same user could pass. Redis supplied infrastructure health only. Restarting the JVM discards in-memory quota state. Shared enforcement remains deferred to Phase 7.
+A packaged application with disposable PostgreSQL and Redis used the real monotonic clock and both Compose services. A temporary capacity of two made the sequence easy to reproduce. A Product 500 consumed the first token, Order consumed the second, and the next request was rejected. Management still worked. After 1.05 seconds another key for the same user could pass. Redis supplied infrastructure health only. Restarting the JVM discards in-memory quota state. Phase 7 now supplies shared enforcement.

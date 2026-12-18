@@ -93,7 +93,12 @@ class GatewayConfiguration {
                 return failure(HttpStatus.BAD_REQUEST);
             }
             var policy = context.identity().policy();
-            var decision = limiter.acquire(policy);
+            RateLimiter.Decision decision;
+            try {
+                decision = limiter.acquire(policy);
+            } catch (RateLimiter.Unavailable unavailable) {
+                return failure(HttpStatus.SERVICE_UNAVAILABLE);
+            }
             var quota = new HttpHeaders();
             quota.set("X-RateLimit-Limit", Integer.toString(policy.burstCapacity()));
             quota.set("X-RateLimit-Remaining", Integer.toString(decision.remaining()));

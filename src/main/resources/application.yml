@@ -24,8 +24,8 @@ spring:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
-      connect-timeout: 2s
-      timeout: 2s
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+      timeout: ${REDIS_COMMAND_TIMEOUT:2s}
 
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}

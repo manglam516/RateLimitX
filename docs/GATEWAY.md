@@ -293,6 +293,8 @@ Example gateway failure, HTTP 504 with application/problem+json. An instance pat
 {"type":"about:blank","title":"Gateway Timeout","status":504,"detail":"Gateway Timeout"}
 ```
 
+Current runtime guidance is in [Phase 7 distributed limiting](DISTRIBUTED_LIMITING.md).
+
 ## Future integration as designed in Phase 5
 
 ```mermaid
@@ -306,7 +308,7 @@ flowchart LR
     Exchange -. Future .-> Analytics[Metadata only]
 ```
 
-**Where should quota evaluation occur?** After authentication and before exchange, using context.identity().policy(). The future key is `ratelimit:user:{userId}`. Key IDs would multiply the user's quota. The dotted paths are design only. Phase 5 shipped without enforcement. Phase 6 implements local admission and 429. Redis, Lua, Redis-failure 503, analytics and performance results remain future work.
+**Where should quota evaluation occur?** After authentication and before exchange, using context.identity().policy(). The future key is `ratelimit:user:{userId}`. Key IDs would multiply the user's quota. The dotted paths are design only. Phase 5 shipped without enforcement. Phase 6 implements local admission and 429. Phase 7 adds Redis, Lua and fail-closed 503. Analytics and performance results remain future work.
 
 ## Regression record
 
@@ -328,4 +330,4 @@ The first socket check saw `application/json;charset=UTF-8` for an incoming `app
 
 **Can a route bypass validation after insertion?** The isolated test changes a stored destination through JDBC and expects 502 on dispatch. Admin creation and updates also reject disallowed origins. This test covers configuration drift. DNS and infrastructure risks remain. Timeouts use a 1.5 second read setting against a four-second test delay. A hit counter verifies one POST without a second attempt. The Compose exercise uses the normal five-second response setting.
 
-Phase 6 now evaluates a per-user Token Bucket at the authenticated policy boundary. Phase 7 will combine refill, admission and consumption in one Redis Lua operation across instances. The Phase 5 results above predate the local quota tests.
+Phase 6 now evaluates a per-user Token Bucket at the authenticated policy boundary. Phase 7 combines refill, admission and consumption in one Redis Lua operation across instances. The Phase 5 results above predate the local quota tests.

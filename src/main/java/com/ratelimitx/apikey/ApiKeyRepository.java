@@ -34,7 +34,8 @@ interface ApiKeyRepository extends Repository<ApiKey, Long> {
 
     @Query("""
             select new com.ratelimitx.apikey.ApiKeyIdentity(k.id,
-                new com.ratelimitx.ratelimit.RateLimitPolicy(u.id, p.id, p.refillRate, p.burstCapacity))
+                new com.ratelimitx.ratelimit.RateLimitPolicy(u.id, p.id, p.refillRate, p.burstCapacity,
+                        u.assignmentRevision, p.policyRevision))
             from ApiKey k join k.owner u join u.plan p
             where k.keyHash = :hash and k.revokedAt is null
             """)

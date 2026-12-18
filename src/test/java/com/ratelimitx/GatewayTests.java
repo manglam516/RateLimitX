@@ -16,8 +16,8 @@ class GatewayTests extends ManagementTest {
     static class InspectPrincipal {
         @org.springframework.context.annotation.Bean
         @org.springframework.context.annotation.Primary
-        java.util.function.LongSupplier testClock() {
-            return nanos::get;
+        com.ratelimitx.ratelimit.InMemoryTokenBucket referenceLimiter() {
+            return new com.ratelimitx.ratelimit.InMemoryTokenBucket(nanos::get);
         }
 
         @org.springframework.context.annotation.Bean

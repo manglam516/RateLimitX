@@ -2,9 +2,11 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
+**Phase 7 · Distributed Redis and Lua atomicity · 70% milestone.** [Distributed Redis admission](docs/DISTRIBUTED_LIMITING.md) is the default. Two independent JVMs shared a single FREE burst in local testing. All 64 local tests passed.
+
 **Phase 5 · API gateway and request routing · 40% milestone. All 50 local tests passed.** The [gateway guide](docs/GATEWAY.md) covers route creation, API key forwarding tests and troubleshooting. Existing checkouts should merge the five gateway settings from `.env.example` into their private `.env`. No routes are seeded. At that checkpoint requests were unmetered.
 
-**Phase 6 · Token Bucket engine · 55% milestone.** The [Token Bucket guide](docs/TOKEN_BUCKET.md) covers per-user admission, policy changes, response headers and cleanup. All 57 local tests passed. Enforcement is single-instance only.
+**Phase 6 · Token Bucket engine · 55% milestone.** The [Token Bucket guide](docs/TOKEN_BUCKET.md) covers per-user admission, policy changes, response headers and cleanup. All 57 local tests passed. Phase 6 used one JVM. Its local limiter remains a test reference.
 
 **Phase 3 · User authentication and authorization · 20% milestone.** Registration, JWT login, authenticated profiles and admin-only user listing passed local verification. The Phase 3 Java 21 suite passed 21 tests. See [GitHub Actions](https://github.com/manglam516/RateLimitX/actions) for per-commit CI results.
 
@@ -12,7 +14,7 @@ RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. 
 
 See the [Control Plane security guide](docs/CONTROL_PLANE_SECURITY.md) for API exchanges, one-time administrator provisioning, security diagrams and interview questions.
 
-The gateway authenticates clients and forwards traffic to mock Product and Order services. The local Token Bucket returns HTTP 429 for excess traffic. Atomic Redis Lua operations and HTTP 503 on limiter unavailability remain planned.
+The gateway authenticates clients and forwards traffic to mock Product and Order services. An atomic Redis Lua decision returns HTTP 429 for excess traffic. Uncertain admission fails closed with HTTP 503.
 
 A single Java 21 Spring Boot application handles gateway traffic and management APIs. React and TypeScript dashboards will expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
 

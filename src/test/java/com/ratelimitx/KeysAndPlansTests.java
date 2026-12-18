@@ -310,12 +310,12 @@ class KeysAndPlansTests extends ManagementTest {
         assertThat(call("PATCH", path, admin, change, 200)).isEqualTo(updated);
         assertThat(jdbc.queryForObject(timestamp, String.class, original.userId())).isEqualTo(after);
         assertThat(call("GET", "/api/v1/users/me", first, null, 200)).isEqualTo(updated);
-        var assigned = new RateLimitPolicy(original.userId(), pro, 10, 50);
+        var assigned = new RateLimitPolicy(original.userId(), pro, 10, 50, 1, 0);
         assertThat(authentication.authenticate(key).policy()).isEqualTo(assigned);
         assertThat(authentication.authenticate(sibling).policy()).isEqualTo(assigned);
         var edited = call("PATCH", POLICY + pro, admin, Map.of("refillRate", 30), 200);
         assertThat(edited.get("burstCapacity").asInt()).isEqualTo(50);
-        var current = new RateLimitPolicy(original.userId(), pro, 30, 50);
+        var current = new RateLimitPolicy(original.userId(), pro, 30, 50, 1, 1);
         assertThat(authentication.authenticate(key).policy()).isEqualTo(current);
         assertThat(authentication.authenticate(sibling).policy()).isEqualTo(current);
         for (String plan : List.of("ENTERPRISE", "FREE")) {
@@ -326,7 +326,8 @@ class KeysAndPlansTests extends ManagementTest {
             assertThat(authentication.authenticate(key).policy().userId()).isEqualTo(original.userId());
             assertThat(authentication.authenticate(sibling).policy().planId()).isEqualTo(id);
         }
-        assertThat(authentication.authenticate(key).policy()).isEqualTo(original);
+        assertThat(authentication.authenticate(key).policy()).isEqualTo(
+                new RateLimitPolicy(original.userId(), original.planId(), 1, 10, 3, 0));
         assertThat(authentication.authenticate(other).policy()).isEqualTo(peer);
     }
 

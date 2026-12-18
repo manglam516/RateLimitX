@@ -1,6 +1,6 @@
 # Phase 4 — API keys, plans and policies
 
-**Implemented and verified locally.** The Control Plane can issue, inspect and revoke keys, read plans and administer their limits and assignments. The internal authentication service resolves a key to an immutable user policy. The [Phase 5 gateway](GATEWAY.md) now calls that same service for routed requests. The [Phase 6 limiter](TOKEN_BUCKET.md) meters gateway requests locally.
+**Implemented and verified locally.** The Control Plane can issue, inspect and revoke keys, read plans and administer their limits and assignments. The internal authentication service resolves a key to an immutable user policy. The [Phase 5 gateway](GATEWAY.md) now calls that same service for routed requests. The [Phase 6 limiter](TOKEN_BUCKET.md) provided the local reference. [Redis admission](DISTRIBUTED_LIMITING.md) now uses the same lookup with V6 revision fields.
 
 Use the [startup instructions](../README.md#local-development) and [JWT login and administrator guide](CONTROL_PLANE_SECURITY.md). This phase adds no environment variables. Flyway applies [V4](../src/main/resources/db/migration/V4__create_api_keys.sql) automatically. Use HTTPS outside local development. Keep keys and JWTs out of URLs, logs, screenshots, chat, key names and source control.
 
@@ -343,7 +343,7 @@ V4 stores a lowercase hexadecimal digest in VARCHAR(64) with a format check. Pos
 
 Run `./mvnw clean verify` with Java 21 and Docker. The [HTTP integration suite](../src/test/java/com/ratelimitx/KeysAndPlansTests.java) logs in through the real security chain. It checks owner isolation, revocation races, policy changes, invalid inputs and PostgreSQL constraints. The internal service is called directly because the gateway filter is intentionally absent.
 
-The policy returned is a snapshot. A revocation or policy change committed after the lookup does not retroactively alter that snapshot. Local balance transitions are defined in the [Token Bucket guide](TOKEN_BUCKET.md). Redis time, precision, TTL and atomicity remain future work. No performance target has been measured.
+The policy returned is a snapshot. A revocation or policy change committed after the lookup does not retroactively alter that snapshot. Local balance transitions are defined in the [Token Bucket guide](TOKEN_BUCKET.md). Redis time, precision, TTL and atomicity are described in the [distributed guide](DISTRIBUTED_LIMITING.md). No performance target has been measured.
 
 ## Final review and regression evidence
 

@@ -108,3 +108,7 @@ Read permitted request fields from the servlet before applying Connection exclus
 ## Phase 6 local quota decisions
 
 Use one atomic acquire operation keyed by user, with lazy fixed-point refill and monotonic time. A per-key budget would multiply capacity. Resetting on every configuration edit would grant credit. Instead carry partially depleted balances and discard state only when the previous capacity would be full. This makes scheduled eviction transparent. A local map keeps the algorithm independently testable but loses balances on restart and cannot coordinate replicas. See [arithmetic, alternatives and interview examples](TOKEN_BUCKET.md).
+
+## Phase 7 shared admission
+
+The [distributed guide](DISTRIBUTED_LIMITING.md) supersedes local runtime advice. Keep the decision interface and replace per-process storage with a single-key script. This centralizes concurrency at the cost of one network dependency. Redis TIME, integer microtokens and upward-rounded absolute expiry preserve the reference arithmetic at Redis precision. PostgreSQL assignment and plan versions avoid gateway wall-clock ordering. Refuse stale snapshots rather than charging against limits that disagree with response headers. No local fallback or uncertain command replay is allowed. A lost reply can cost one admission. Restarting Redis can lose recent writes even with AOF.

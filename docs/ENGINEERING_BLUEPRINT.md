@@ -1,6 +1,6 @@
 # RateLimitX engineering blueprint
 
-Phase 1 defines the design. Phase 2 has verified local infrastructure and application connectivity. Phase 3 has locally implemented plans, users and the four management endpoints described in the [security guide](CONTROL_PLANE_SECURITY.md). Local verification covers migrations, registration, login, bootstrap, authorization, health and negative security cases. Phase 4 adds [API key and plan management](API_KEYS_AND_POLICIES.md) with internal policy resolution. Phase 5 implements [route administration and API key forwarding](GATEWAY.md) locally. Phase 6 adds [local admission control](TOKEN_BUCKET.md). Distributed enforcement and analytics remain planned. See the [roadmap](DEVELOPMENT_ROADMAP.md) for sequencing and [architecture decisions](ARCHITECTURE_DECISIONS.md) for trade-offs.
+Phase 1 defines the design. Phase 2 has verified local infrastructure and application connectivity. Phase 3 has locally implemented plans, users and the four management endpoints described in the [security guide](CONTROL_PLANE_SECURITY.md). Local verification covers migrations, registration, login, bootstrap, authorization, health and negative security cases. Phase 4 adds [API key and plan management](API_KEYS_AND_POLICIES.md) with internal policy resolution. Phase 5 implements [route administration and API key forwarding](GATEWAY.md) locally. Phase 6 adds [local admission control](TOKEN_BUCKET.md). Phase 7 adds [Redis enforcement](DISTRIBUTED_LIMITING.md). Analytics remain planned. See the [roadmap](DEVELOPMENT_ROADMAP.md) for sequencing and [architecture decisions](ARCHITECTURE_DECISIONS.md) for trade-offs.
 
 ## Objective and scope
 
@@ -164,12 +164,12 @@ The ER diagram highlights relationships and keys. Dashed lines indicate that eac
 
 ## Distributed Token Bucket
 
-Use the Redis Hash `ratelimit:user:USER_ID`, replacing USER_ID with the resolved PostgreSQL user ID. For example, both keys belonging to user 42 address `ratelimit:user:42`. Store `tokens` and `last_refill_ms`. No replica-local allowance is added.
+Use the Redis Hash `ratelimit:user:USER_ID`, replacing USER_ID with the resolved PostgreSQL user ID. For example, both keys belonging to user 42 address `ratelimit:user:42`. Store `tokens` in microtokens and `last_refill_ms` with `sub_ms`, rate, capacity, plan ID and both revisions. No replica-local allowance is added.
 
 For each authenticated request, one Lua invocation performs steps 1–4 atomically. The gateway acts on the result in step 5.
 
 1. Read Redis server time and bucket state. A missing bucket starts full at the current time.
-2. Derive nonnegative elapsed seconds from the millisecond timestamps. Refill lazily using the current policy.
+2. Derive nonnegative elapsed seconds from the high-water timestamp including the microsecond remainder. Refill using the previously observed policy before reconciling the current one.
 
    ```text
    availableTokens = min(capacity, previousTokens + elapsedSeconds * refillRate)
@@ -338,7 +338,7 @@ Compare direct mock and gateway paths under matched conditions. For admitted req
 
 ## Open decisions and limitations
 
-- Finalize fractional token representation and rounding, safe handling of Redis time regressions and large elapsed intervals, and plan-change semantics including existing balances and TTL.
-- Define Redis restart and persistence behavior. One Redis instance offers no high availability. Losing state can recreate full buckets and quota preservation after data loss is not guaranteed.
-- Finalize cross-instance synchronization for route, key and policy changes. Atomic bucket operations alone cannot reconcile inconsistent policy inputs.
+- Phase 7 resolves precision, time regression, overflow, plan reconciliation and TTL in the [distributed guide](DISTRIBUTED_LIMITING.md).
+- Redis restart behavior depends on persisted data and expiry. One Redis instance offers no high availability. Losing state can recreate full buckets and quota preservation after data loss is not guaranteed.
+- Route and key lookups use committed PostgreSQL data. Revision checks reject older policies while the bucket exists. In-flight lookups and Redis state loss remain boundaries.
 - Analytics is best-effort. Performance targets remain unverified until Phase 10.
