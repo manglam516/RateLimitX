@@ -36,3 +36,9 @@ secrets.*
 *.swp
 *~
 tmp/
+
+# Dashboard
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo

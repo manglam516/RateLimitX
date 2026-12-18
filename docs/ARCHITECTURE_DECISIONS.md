@@ -125,3 +125,7 @@ See the [analytics guide](ANALYTICS.md) for operational examples, diagrams, calc
 | Database-time cleanup with row locks | SKIP LOCKED lets replicas reclaim distinct chunks without leader election. | Contended rows can survive until later passes. Every instance must use the same retention configuration. |
 
 **Shutdown coordination.** A volatile flag alone left a gap between checking admission and enqueueing. Use a short shared critical section for offer and closure. Never join the worker or call PostgreSQL under that monitor. This preserves a bounded drain attempt while making late submissions observable. See [shutdown review](ANALYTICS.md#shutdown-review).
+
+## Phase 9 browser boundary
+
+Use a standalone Vite client with a same-origin development proxy. Keep JWT state in memory and send gateway calls through a separate credential path. This avoids changing Spring CORS or introducing browser token persistence. Reload requires login and future static hosting needs explicit API forwarding. The [dashboard decisions](FRONTEND.md) compare routing, state management, charting and test alternatives.

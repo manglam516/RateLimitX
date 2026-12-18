@@ -223,3 +223,11 @@ The [Redis and Lua guide](DISTRIBUTED_LIMITING.md) records local implementation 
 ## Phase 8 implementation record
 
 [Request logging and analytics](ANALYTICS.md) implemented locally. V7 adds metadata storage, bounded batch writes, seven-day default retention and four scoped analytics APIs. Java 21 clean verify passed 70 tests (17 unit and 53 integration, no failures, errors or skips). Two packaged gateways agreed on the same 40 owner requests and 42 system requests. PostgreSQL lock, insert failure, cleanup and recovery exercises are recorded in the guide. Final Java 21 verification at the 80% milestone passed 72 tests (19 unit and 53 integration, zero failures, errors or skips). The [shutdown review](ANALYTICS.md#shutdown-review) covers two additional worker tests. The two-JVM rerun recorded exactly 42 rows including two warm-ups. Both processes returned matching owner and system aggregates. See [Actions](https://github.com/manglam516/RateLimitX/actions) for hosted verification. No frontend or benchmark work was performed.
+
+## Phase 9 implementation checkpoint
+
+The [frontend dashboard](FRONTEND.md) is implemented locally. Node 26 local checks passed a clean npm install, TypeScript, ESLint, 16 Vitest tests and the Vite build. The isolated browser smoke run passed on rerun. See the guide for conditions and the earlier timeout. Hosted CI and formal phase verification remain pending. The 90% figure is the planned milestone.
+
+## Phase 9 local verification
+
+The [dashboard verification record](FRONTEND.md#phase-9-verification-record) supersedes the initial checkpoint. All 72 backend and 17 frontend tests passed locally. Browser checks covered user and admin tasks, shared gateway limits and failure responses. The previous intermittent admin timeout did not recur and its cause is unknown. The 90% milestone requires a successful push. Hosted CI results are tracked separately in Actions.

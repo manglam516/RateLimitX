@@ -342,3 +342,7 @@ Compare direct mock and gateway paths under matched conditions. For admitted req
 - Redis restart behavior depends on persisted data and expiry. One Redis instance offers no high availability. Losing state can recreate full buckets and quota preservation after data loss is not guaranteed.
 - Route and key lookups use committed PostgreSQL data. Revision checks reject older policies while the bucket exists. In-flight lookups and Redis state loss remain boundaries.
 - Analytics is best-effort. Performance targets remain unverified until Phase 10.
+
+## Phase 9 client integration
+
+The [React console](FRONTEND.md) consumes existing user and administrator APIs and sends bounded traffic through the authenticated gateway. The backend remains authoritative for identity, ownership, quotas and reporting. No backend schema or API changes were required.

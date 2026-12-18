@@ -2,6 +2,8 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
+**Phase 9 · Frontend dashboard · locally verified.** Start the backend as described below, then run `cd frontend && npm ci && npm run dev` with Node 24 in a second terminal. See the [dashboard guide](docs/FRONTEND.md) for proxy settings, authentication and tests. Local checks passed 17 frontend and 72 backend tests.
+
 **Phase 8 · Request logging and analytics · 80% milestone. All 72 local tests passed.** [Logging and analytics](docs/ANALYTICS.md) covers the four JWT-protected APIs, UTC ranges, retention, metrics and best-effort delivery. Existing environments can use the defaults. Flyway applies V7 on startup.
 
 **Phase 7 · Distributed Redis and Lua atomicity · 70% milestone.** [Distributed Redis admission](docs/DISTRIBUTED_LIMITING.md) is the default. Two independent JVMs shared a single FREE burst in local testing. All 64 local tests passed.
@@ -18,7 +20,7 @@ See the [Control Plane security guide](docs/CONTROL_PLANE_SECURITY.md) for API e
 
 The gateway authenticates clients and forwards traffic to mock Product and Order services. An atomic Redis Lua decision returns HTTP 429 for excess traffic. Uncertain admission fails closed with HTTP 503.
 
-A single Java 21 Spring Boot application handles gateway traffic and management APIs. React and TypeScript dashboards will expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
+A single Java 21 Spring Boot application handles gateway traffic and management APIs. React and TypeScript dashboards expose management and usage analytics. Development starts with one instance and later adds replicas behind Nginx.
 
 The unverified targets are **1,000+ requests per second** and **P95 gateway overhead of 10 ms or less** under a documented workload.
 
