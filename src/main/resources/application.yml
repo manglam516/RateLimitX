@@ -56,3 +56,9 @@ gateway:
   origins: ${GATEWAY_ORIGINS:}
   connect-ms: ${GATEWAY_CONNECT_MS:2000}
   response-ms: ${GATEWAY_RESPONSE_MS:5000}
+
+analytics:
+  queue-capacity: ${LOG_QUEUE_CAPACITY:10000}
+  batch-size: ${LOG_BATCH_SIZE:200}
+  flush-ms: ${LOG_FLUSH_MS:500}
+  retention-days: ${LOG_RETENTION_DAYS:7}

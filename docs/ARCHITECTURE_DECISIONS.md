@@ -112,3 +112,16 @@ Use one atomic acquire operation keyed by user, with lazy fixed-point refill and
 ## Phase 7 shared admission
 
 The [distributed guide](DISTRIBUTED_LIMITING.md) supersedes local runtime advice. Keep the decision interface and replace per-process storage with a single-key script. This centralizes concurrency at the cost of one network dependency. Redis TIME, integer microtokens and upward-rounded absolute expiry preserve the reference arithmetic at Redis precision. PostgreSQL assignment and plan versions avoid gateway wall-clock ordering. Refuse stale snapshots rather than charging against limits that disagree with response headers. No local fallback or uncertain command replay is allowed. A lost reply can cost one admission. Restarting Redis can lose recent writes even with AOF.
+
+## Phase 8 request logging and analytics
+
+See the [analytics guide](ANALYTICS.md) for operational examples, diagrams, calculations and interview questions.
+
+| Decision | Reason and alternatives | Trade-off |
+| --- | --- | --- |
+| One outer servlet filter plus explicit decision markers | Handler-only logging misses authentication failures. Scattered inserts can double count. Status alone cannot explain an upstream 429. | Applies to the synchronous servlet boundary. Future async dispatch requires completion callbacks. |
+| Bounded queue per process and one JDBC writer | Queue offer avoids waiting for database I/O. Batch commits reduce overhead compared with a synchronous insert per request. | Saturation, crashes and uncertain writes can cause missing data. No replay after an ambiguous commit. |
+| Indexed PostgreSQL time windows | SQL FILTER and date_trunc provide owner and system dashboards without a second store or Java event lists. | Query work grows with the selected window. Retention and a 31-day range bound exposure. |
+| Database-time cleanup with row locks | SKIP LOCKED lets replicas reclaim distinct chunks without leader election. | Contended rows can survive until later passes. Every instance must use the same retention configuration. |
+
+**Shutdown coordination.** A volatile flag alone left a gap between checking admission and enqueueing. Use a short shared critical section for offer and closure. Never join the worker or call PostgreSQL under that monitor. This preserves a bounded drain attempt while making late submissions observable. See [shutdown review](ANALYTICS.md#shutdown-review).

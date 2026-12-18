@@ -251,7 +251,7 @@ Each example refers to the implementation in [the Java feature packages](../src/
 
 Local tests use real PostgreSQL and Redis, random test signing material and HTTP requests through Spring Security. A synthetic token in the rejection test isolates signature, issuer and algorithm validation. The successful administrator path separately uses a real password login. Tests exercise no frontend or public deployment.
 
-Phase 4 adds key and plan management. The [Phase 5 gateway](GATEWAY.md) adds a separate API key chain. Quotas, analytics and dashboards remain deferred. Refresh tokens, token revocation, session distribution, password reset, automatic key rotation and browser integration are outside this implementation. HS256 relies on trusted replicas and synchronized time. The decoder allows no timestamp grace period.
+Phase 4 adds key and plan management. The [Phase 5 gateway](GATEWAY.md) adds a separate API key chain. The [distributed limiter](DISTRIBUTED_LIMITING.md) handles quotas. [Analytics](ANALYTICS.md) uses owner JWT scope or ADMIN access. Dashboards remain deferred. Refresh tokens, token revocation, session distribution, password reset, automatic key rotation and browser integration are outside this implementation. HS256 relies on trusted replicas and synchronized time. The decoder allows no timestamp grace period.
 
 
 ### Final review notes

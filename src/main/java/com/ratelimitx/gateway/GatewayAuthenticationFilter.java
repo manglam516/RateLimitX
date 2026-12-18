@@ -1,5 +1,7 @@
 package com.ratelimitx.gateway;
 
+import com.ratelimitx.analytics.GatewayLogFilter;
+
 import java.io.IOException;
 import java.util.List;
 import org.springframework.dao.DataAccessException;
@@ -52,9 +54,11 @@ public final class GatewayAuthenticationFilter extends OncePerRequestFilter {
                 errors.write(response, NOT_FOUND);
                 return;
             }
+            GatewayLogFilter.matched(request, route.get().id());
             var values = request.getHeaders("X-API-Key");
             String raw = values.hasMoreElements() ? values.nextElement() : "";
             var principal = new Context(route.get(), keys.authenticate(values.hasMoreElements() ? "" : raw));
+            GatewayLogFilter.identified(request, principal.identity().policy().userId());
             SecurityContextHolder.getContext().setAuthentication(
                     UsernamePasswordAuthenticationToken.authenticated(principal, null,
                             List.of(new SimpleGrantedAuthority("GATEWAY"))));

@@ -33,7 +33,7 @@ class InfrastructureTests extends IntegrationTest {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "6");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
     }
 
     @Test
@@ -91,5 +91,21 @@ class InfrastructureTests extends IntegrationTest {
         try (var client = HttpClient.newHttpClient()) {
             return client.send(request, HttpResponse.BodyHandlers.ofString());
         }
+    }
+
+    @Test
+    void concurrentRetentionLeavesRecentRecords(@Autowired com.ratelimitx.analytics.LogStore store,
+                                                  @Autowired JdbcTemplate jdbc) throws Exception {
+        jdbc.update("""
+                INSERT INTO request_logs(method,status_code,latency_ms,outcome,created_at)
+                SELECT 'GET',404,1,'ROUTE_MISS', now() - (n - 0.5) * interval '1 day' FROM generate_series(1, 12) n
+                """);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> store.expire(7));
+            var second = pool.submit(() -> store.expire(7));
+            assertThat(first.get() + second.get()).isEqualTo(5);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from request_logs where method='GET' and outcome='ROUTE_MISS'",
+                Integer.class)).isEqualTo(7);
     }
 }

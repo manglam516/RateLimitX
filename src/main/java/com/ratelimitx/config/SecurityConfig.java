@@ -88,6 +88,8 @@ class SecurityConfig {
                         .requestMatchers(POST, "/api/v1/admin/routes").hasRole("ADMIN")
                         .requestMatchers(PATCH, "/api/v1/admin/routes/{id}").hasRole("ADMIN")
                         .requestMatchers(DELETE, "/api/v1/admin/routes/{id}").hasRole("ADMIN")
+                        .requestMatchers(GET, "/api/v1/analytics/summary", "/api/v1/analytics/usage").authenticated()
+                        .requestMatchers(GET, "/api/v1/admin/analytics/summary", "/api/v1/admin/analytics/usage").hasRole("ADMIN")
                         .requestMatchers(GET, "/api/v1/admin/users").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))

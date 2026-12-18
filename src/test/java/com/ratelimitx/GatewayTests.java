@@ -253,6 +253,13 @@ class GatewayTests extends ManagementTest {
         get(path + "/redirect", key, 302);
         send("POST", path + "/slow", new byte[]{1}, 504, "X-API-Key", key);
         assertThat(hits.get()).isEqualTo(before + 2);
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        long owner = authentication.authenticate(key).policy().userId();
+        String sql = "SELECT outcome FROM request_logs WHERE user_id=?";
+        while (jdbc.queryForList(sql, String.class, owner).size() < 6 && System.nanoTime() < deadline)
+            Thread.sleep(25);
+        assertThat(jdbc.queryForList(sql, String.class, owner)).containsExactlyInAnyOrder(
+                "CONNECTION_FAILURE", "UPSTREAM_ERROR", "UPSTREAM_ERROR", "UPSTREAM_ERROR", "SUCCESS", "TIMEOUT");
     }
     @Test
     void concurrentEditsPreserveIndependentFieldsAndSoftDelete() throws Exception {
@@ -382,5 +389,15 @@ class GatewayTests extends ManagementTest {
         }
         assertThat(remaining).containsExactlyInAnyOrder(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
         assertThat(hits.get() - before).isEqualTo(10);
+        long userId = authentication.authenticate(keys[0]).policy().userId();
+        String query = "SELECT count(*) FROM request_logs WHERE user_id=?";
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (jdbc.queryForObject(query, Integer.class, userId) < 32 && System.nanoTime() < deadline)
+            Thread.sleep(25);
+        assertThat(jdbc.queryForObject(query, Integer.class, userId)).isEqualTo(32);
+        assertThat(jdbc.queryForObject(query + " AND outcome='SUCCESS' AND status_code=200",
+                Integer.class, userId)).isEqualTo(10);
+        assertThat(jdbc.queryForObject(query + " AND outcome='RATE_LIMITED' AND status_code=429",
+                Integer.class, userId)).isEqualTo(22);
     }
 }

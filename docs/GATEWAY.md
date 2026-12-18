@@ -1,6 +1,6 @@
 # Phase 5 — API gateway and request routing
 
-Verified locally with Java 21. See [Actions](https://github.com/manglam516/RateLimitX/actions) for commit-specific hosted results. This is a routing gateway with authentication. At Phase 5 it consumed no tokens. [Phase 6](TOKEN_BUCKET.md) now enforces local quotas and returns quota headers. Analytics remain deferred.
+Verified locally with Java 21. See [Actions](https://github.com/manglam516/RateLimitX/actions) for commit-specific hosted results. This is a routing gateway with authentication. At Phase 5 it consumed no tokens. [Phase 6](TOKEN_BUCKET.md) introduced local quotas, [Phase 7](DISTRIBUTED_LIMITING.md) replaced the runtime with Redis and [Phase 8](ANALYTICS.md) observes gateway completion.
 
 ## Run the demo
 
@@ -80,7 +80,7 @@ Example creation response, HTTP 201, followed by the product GET and order POST 
 | PATCH /{id} | 200 with the updated representation. Supply one or more creation fields. Omitted fields survive. Null, unknown fields and empty objects fail. Re-enable explicitly with enabled true. |
 | DELETE /{id} | 204 without a body, including repeats. Missing IDs return 404. |
 
-All five operations require ADMIN. Missing or invalid authentication returns 401, insufficient role 403, invalid input 400 and prefix conflicts 409. V5 has an identity primary key and unique prefix index. No separate redundant prefix index or request logs. A disabled record reserves its prefix and preserves its identity for future analytics. Row locks serialize changes. A unique constraint handles simultaneous creates even when neither transaction has seen a row.
+All five operations require ADMIN. Missing or invalid authentication returns 401, insufficient role 403, invalid input 400 and prefix conflicts 409. V5 has an identity primary key and unique prefix index. No separate redundant prefix index or request logs. A disabled record reserves its prefix and preserves its identity for historical analytics. Row locks serialize changes. A unique constraint handles simultaneous creates even when neither transaction has seen a row.
 
 ```mermaid
 flowchart LR
@@ -308,7 +308,7 @@ flowchart LR
     Exchange -. Future .-> Analytics[Metadata only]
 ```
 
-**Where should quota evaluation occur?** After authentication and before exchange, using context.identity().policy(). The future key is `ratelimit:user:{userId}`. Key IDs would multiply the user's quota. The dotted paths are design only. Phase 5 shipped without enforcement. Phase 6 implements local admission and 429. Phase 7 adds Redis, Lua and fail-closed 503. Analytics and performance results remain future work.
+**Where should quota evaluation occur?** After authentication and before exchange, using context.identity().policy(). The future key is `ratelimit:user:{userId}`. Key IDs would multiply the user's quota. The dotted paths are design only. Phase 5 shipped without enforcement. Phase 6 implements local admission and 429. Phase 7 adds Redis, Lua and fail-closed 503. Phase 8 records metadata on completion including early failures. Performance targets remain unverified.
 
 ## Regression record
 

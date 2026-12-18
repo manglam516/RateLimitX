@@ -1,5 +1,7 @@
 package com.ratelimitx.gateway;
 
+import com.ratelimitx.analytics.GatewayLogFilter;
+
 import java.net.*;
 import java.util.*;
 import com.ratelimitx.route.Origins;
@@ -97,8 +99,10 @@ class GatewayConfiguration {
             try {
                 decision = limiter.acquire(policy);
             } catch (RateLimiter.Unavailable unavailable) {
+                GatewayLogFilter.stage(servlet, GatewayLogFilter.Stage.UNAVAILABLE);
                 return failure(HttpStatus.SERVICE_UNAVAILABLE);
             }
+            GatewayLogFilter.stage(servlet, decision.allowed() ? GatewayLogFilter.Stage.ADMITTED : GatewayLogFilter.Stage.REJECTED);
             var quota = new HttpHeaders();
             quota.set("X-RateLimit-Limit", Integer.toString(policy.burstCapacity()));
             quota.set("X-RateLimit-Remaining", Integer.toString(decision.remaining()));
@@ -116,9 +120,13 @@ class GatewayConfiguration {
                         })
                         .build());
             } catch (RuntimeException failure) {
-                for (Throwable cause = failure; cause != null; cause = cause.getCause())
-                    if (cause instanceof SocketTimeoutException || cause instanceof java.util.concurrent.TimeoutException)
+                for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                    if (cause instanceof SocketTimeoutException || cause instanceof java.util.concurrent.TimeoutException) {
+                        GatewayLogFilter.stage(servlet, GatewayLogFilter.Stage.TIMEOUT);
                         return failure(HttpStatus.GATEWAY_TIMEOUT, quota);
+                    }
+                }
+                GatewayLogFilter.stage(servlet, GatewayLogFilter.Stage.CONNECTION_FAILURE);
                 return failure(HttpStatus.BAD_GATEWAY, quota);
             }
         }).build();

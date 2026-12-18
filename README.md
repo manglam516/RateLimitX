@@ -2,6 +2,8 @@
 
 RateLimitX is a planned distributed API gateway and an SDE-1 portfolio project. Its central engineering question is how to enforce **one quota per user** when requests arrive through different API keys and gateway instances.
 
+**Phase 8 · Request logging and analytics · 80% milestone. All 72 local tests passed.** [Logging and analytics](docs/ANALYTICS.md) covers the four JWT-protected APIs, UTC ranges, retention, metrics and best-effort delivery. Existing environments can use the defaults. Flyway applies V7 on startup.
+
 **Phase 7 · Distributed Redis and Lua atomicity · 70% milestone.** [Distributed Redis admission](docs/DISTRIBUTED_LIMITING.md) is the default. Two independent JVMs shared a single FREE burst in local testing. All 64 local tests passed.
 
 **Phase 5 · API gateway and request routing · 40% milestone. All 50 local tests passed.** The [gateway guide](docs/GATEWAY.md) covers route creation, API key forwarding tests and troubleshooting. Existing checkouts should merge the five gateway settings from `.env.example` into their private `.env`. No routes are seeded. At that checkpoint requests were unmetered.

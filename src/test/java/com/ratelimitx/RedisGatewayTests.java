@@ -73,5 +73,19 @@ class RedisGatewayTests extends ManagementTest {
             assertThat(failed.headers().firstValue(header)).isEmpty();
         assertThat(hits.get()).isOne();
         call("GET", KEYS, owner, null, 200);
+        assertThat(forward("invalid").statusCode()).isEqualTo(401);
+        call("GET", "/gateway/unknown", null, null, 404);
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (jdbc.queryForObject("SELECT count(*) FROM request_logs", Integer.class) < 5
+                && System.nanoTime() < deadline) Thread.sleep(25);
+        assertThat(jdbc.queryForList("SELECT outcome FROM request_logs", String.class))
+                .containsExactlyInAnyOrder("UPSTREAM_ERROR", "RATE_LIMITED", "LIMITER_UNAVAILABLE",
+                        "AUTH_FAILURE", "ROUTE_MISS");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM request_logs WHERE user_id=? AND route_id IS NOT NULL",
+                Integer.class, policy.userId())).isEqualTo(3);
+        var metrics = call("GET", "/api/v1/analytics/summary", owner, null, 200).get("metrics");
+        assertThat(metrics.get("totalRequests").asInt()).isEqualTo(3);
+        assertThat(metrics.get("admittedRequests").asInt()).isOne();
+        assertThat(metrics.get("rateLimitedRequests").asInt()).isOne();
     }
 }
