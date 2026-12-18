@@ -104,3 +104,7 @@ See the [gateway guide](GATEWAY.md) for examples, diagrams, HTTP contracts and i
 ### Preserve the declared representation
 
 Read permitted request fields from the servlet before applying Connection exclusions. MVC's normalized header view inferred a charset in the socket regression test. Forwarding unchanged bytes with inferred metadata could change decoding. Reading original values preserves the client's media type while retaining the explicit field allowlist. See the [socket experiment](GATEWAY.md#final-review-notes).
+
+## Phase 6 local quota decisions
+
+Use one atomic acquire operation keyed by user, with lazy fixed-point refill and monotonic time. A per-key budget would multiply capacity. Resetting on every configuration edit would grant credit. Instead carry partially depleted balances and discard state only when the previous capacity would be full. This makes scheduled eviction transparent. A local map keeps the algorithm independently testable but loses balances on restart and cannot coordinate replicas. See [arithmetic, alternatives and interview examples](TOKEN_BUCKET.md).

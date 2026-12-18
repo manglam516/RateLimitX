@@ -1,6 +1,6 @@
 # RateLimitX engineering blueprint
 
-Phase 1 defines the design. Phase 2 has verified local infrastructure and application connectivity. Phase 3 has locally implemented plans, users and the four management endpoints described in the [security guide](CONTROL_PLANE_SECURITY.md). Local verification covers migrations, registration, login, bootstrap, authorization, health and negative security cases. Phase 4 adds [API key and plan management](API_KEYS_AND_POLICIES.md) with internal policy resolution. Phase 5 implements [route administration and API key forwarding](GATEWAY.md) locally. Runtime limits and analytics remain planned. See the [roadmap](DEVELOPMENT_ROADMAP.md) for sequencing and [architecture decisions](ARCHITECTURE_DECISIONS.md) for trade-offs.
+Phase 1 defines the design. Phase 2 has verified local infrastructure and application connectivity. Phase 3 has locally implemented plans, users and the four management endpoints described in the [security guide](CONTROL_PLANE_SECURITY.md). Local verification covers migrations, registration, login, bootstrap, authorization, health and negative security cases. Phase 4 adds [API key and plan management](API_KEYS_AND_POLICIES.md) with internal policy resolution. Phase 5 implements [route administration and API key forwarding](GATEWAY.md) locally. Phase 6 adds [local admission control](TOKEN_BUCKET.md). Distributed enforcement and analytics remain planned. See the [roadmap](DEVELOPMENT_ROADMAP.md) for sequencing and [architecture decisions](ARCHITECTURE_DECISIONS.md) for trade-offs.
 
 ## Objective and scope
 

@@ -3,6 +3,7 @@ package com.ratelimitx.gateway;
 import java.net.*;
 import java.util.*;
 import com.ratelimitx.route.Origins;
+import com.ratelimitx.ratelimit.RateLimiter;
 import org.apache.hc.client5.http.config.*;
 import org.apache.hc.client5.http.impl.classic.*;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
@@ -61,7 +62,7 @@ class GatewayConfiguration {
 
     @Bean
     RouterFunction<ServerResponse> gatewayRoutes(CloseableHttpClient client, GatewayMvcProperties properties,
-                                                 Origins origins) {
+                                                 Origins origins, RateLimiter limiter) {
         var rest = RestClient.builder().requestFactory(new HttpComponentsClientHttpRequestFactory(client)).build();
         var proxy = new RestClientProxyExchange(rest, properties);
         return route("database-routes").route(RequestPredicates.path("/gateway/**"), request -> {
@@ -77,7 +78,6 @@ class GatewayConfiguration {
                 return failure(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
             if (servlet.getHeader("Transfer-Encoding") != null) return failure(HttpStatus.LENGTH_REQUIRED);
             if (!origins.permits(route.targetUrl())) return failure(HttpStatus.BAD_GATEWAY);
-            // Future quota decision uses context.identity().policy() before exchange.
             String tail = servlet.getRequestURI().substring(route.pathPrefix().length());
             URI target;
             try {
@@ -92,22 +92,39 @@ class GatewayConfiguration {
             } catch (IllegalArgumentException invalid) {
                 return failure(HttpStatus.BAD_REQUEST);
             }
+            var policy = context.identity().policy();
+            var decision = limiter.acquire(policy);
+            var quota = new HttpHeaders();
+            quota.set("X-RateLimit-Limit", Integer.toString(policy.burstCapacity()));
+            quota.set("X-RateLimit-Remaining", Integer.toString(decision.remaining()));
+            quota.set("X-RateLimit-Refill-Rate", Integer.toString(policy.refillRate()));
+            if (!decision.allowed()) {
+                quota.set(HttpHeaders.RETRY_AFTER, Long.toString(decision.retryAfterSeconds()));
+                return failure(HttpStatus.TOO_MANY_REQUESTS, quota);
+            }
             try {
                 return proxy.exchange(proxy.request(request).method(request.method()).uri(target)
                         .headers(requestHeaders(servlet))
-                        .responseConsumer((source, output) -> output.headers().putAll(sanitize(source.getHeaders(), RESPONSE)))
+                        .responseConsumer((source, output) -> {
+                            output.headers().putAll(sanitize(source.getHeaders(), RESPONSE));
+                            output.headers().putAll(quota);
+                        })
                         .build());
             } catch (RuntimeException failure) {
                 for (Throwable cause = failure; cause != null; cause = cause.getCause())
                     if (cause instanceof SocketTimeoutException || cause instanceof java.util.concurrent.TimeoutException)
-                        return failure(HttpStatus.GATEWAY_TIMEOUT);
-                return failure(HttpStatus.BAD_GATEWAY);
+                        return failure(HttpStatus.GATEWAY_TIMEOUT, quota);
+                return failure(HttpStatus.BAD_GATEWAY, quota);
             }
         }).build();
     }
 
     private ServerResponse failure(HttpStatus status) {
-        return ServerResponse.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        return failure(status, HttpHeaders.EMPTY);
+    }
+
+    private ServerResponse failure(HttpStatus status, HttpHeaders headers) {
+        return ServerResponse.status(status).headers(h -> h.putAll(headers)).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(ProblemDetail.forStatusAndDetail(status, status.getReasonPhrase()));
     }
 }

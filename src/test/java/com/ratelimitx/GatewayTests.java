@@ -15,6 +15,12 @@ class GatewayTests extends ManagementTest {
     @org.springframework.boot.test.context.TestConfiguration
     static class InspectPrincipal {
         @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        java.util.function.LongSupplier testClock() {
+            return nanos::get;
+        }
+
+        @org.springframework.context.annotation.Bean
         jakarta.servlet.Filter observeGateway() {
             return (req, res, chain) -> {
                 var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
@@ -28,6 +34,7 @@ class GatewayTests extends ManagementTest {
     static volatile com.ratelimitx.gateway.GatewayAuthenticationFilter.Context observed;
 
     static final String ROUTES = "/api/v1/admin/routes";
+    static final java.util.concurrent.atomic.AtomicLong nanos = new java.util.concurrent.atomic.AtomicLong();
     static final AtomicInteger hits = new AtomicInteger();
     static final HttpServer product = server("product"), order = server("order"), dead = server("dead");
     static final String PRODUCT = origin(product), ORDER = origin(order), DEAD = origin(dead);
@@ -311,5 +318,69 @@ class GatewayTests extends ManagementTest {
             assertThat(new BufferedReader(new InputStreamReader(socket.getInputStream())).readLine())
                     .startsWith("HTTP/1.1 200");
         }
+    }
+
+    @Test
+    void quotaSpansKeysAndRoutesAndChargesFailedExchanges() throws Exception {
+        String admin = login(ADMIN_EMAIL), token = user();
+        String first = raw(create(token)), second = raw(create(token)), other = raw(create(user()));
+        String path = "/gateway/quota", offline = "/gateway/quota-offline";
+        call("POST", ROUTES, admin, route(path, PRODUCT), 201);
+        call("POST", ROUTES, admin, route(offline, DEAD), 201);
+        get(path, "invalid", 401);
+        var failed = send("GET", offline, new byte[0], 502, "X-API-Key", first);
+        assertThat(failed.headers().firstValue("X-RateLimit-Remaining")).contains("9");
+        get(path + "/500", second, 500);
+        for (int remaining = 7; remaining >= 0; remaining--) {
+            var ok = send("GET", path, new byte[0], 200, "X-API-Key", first);
+            assertThat(ok.headers().firstValue("X-RateLimit-Limit")).contains("10");
+            assertThat(ok.headers().firstValue("X-RateLimit-Remaining")).contains(Integer.toString(remaining));
+            assertThat(ok.headers().firstValue("X-RateLimit-Refill-Rate")).contains("1");
+            assertThat(ok.headers().firstValue("Retry-After")).isEmpty();
+        }
+        int before = hits.get();
+        nanos.addAndGet(999_999_999);
+        var denied = send("POST", path, new byte[]{1}, 429, "X-API-Key", second);
+        assertThat(denied.headers().firstValue("Retry-After")).contains("1");
+        assertThat(denied.headers().firstValue("X-RateLimit-Limit")).contains("10");
+        assertThat(denied.headers().firstValue("X-RateLimit-Remaining")).contains("0");
+        assertThat(denied.headers().firstValue("X-RateLimit-Refill-Rate")).contains("1");
+        assertThat(json.readTree(denied.body()).get("status").asInt()).isEqualTo(429);
+        assertThat(hits.get()).isEqualTo(before);
+        call("GET", KEYS, token, null, 200);
+        get(path, other, 200);
+        nanos.incrementAndGet();
+        get(path, second, 200);
+        get(path, first, 429);
+    }
+
+    @Test
+    void concurrentRequestsShareExactlyOneBurstAcrossRoutesAndKeys() throws Exception {
+        String admin = login(ADMIN_EMAIL), owner = user();
+        String[] keys = {raw(create(owner)), raw(create(owner))};
+        String[] paths = {"/gateway/burst-a", "/gateway/burst-b"};
+        call("POST", ROUTES, admin, route(paths[0], PRODUCT), 201);
+        call("POST", ROUTES, admin, route(paths[1], ORDER), 201);
+        int before = hits.get();
+        var calls = new ArrayList<CompletableFuture<HttpResponse<Void>>>();
+        for (int i = 0; i < 32; i++) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + paths[i % 2]))
+                    .header("X-API-Key", keys[(i / 2) % 2]).build();
+            calls.add(client.sendAsync(request, HttpResponse.BodyHandlers.discarding()));
+        }
+        var remaining = new ArrayList<Integer>();
+        for (var call : calls) {
+            var response = call.get(15, TimeUnit.SECONDS);
+            int balance = Integer.parseInt(response.headers().firstValue("X-RateLimit-Remaining").orElseThrow());
+            if (response.statusCode() == 200) {
+                remaining.add(balance);
+            } else {
+                assertThat(response.statusCode()).isEqualTo(429);
+                assertThat(balance).isZero();
+                assertThat(response.headers().firstValue("Retry-After")).contains("1");
+            }
+        }
+        assertThat(remaining).containsExactlyInAnyOrder(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
+        assertThat(hits.get() - before).isEqualTo(10);
     }
 }
